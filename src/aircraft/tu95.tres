@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AircraftSpec" format=3]
+
+[ext_resource type="Script" path="res://src/flight/aircraft_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+mass = 120000.0
+wing_area = 310.0
+lift_slope = 5.0
+stall_alpha = 18.0
+parasite_drag = 0.022
+induced_drag = 0.045
+drag_rise_mach = 0.72
+idle_thrust = 20000.0
+dry_thrust = 260000.0
+afterburner_thrust = 260000.0
+spool_time = 3.0
+elevator = 2.0
+rudder = 1.0
+aileron = 2.5
+max_g = 2.0
+min_g = 0.0
+max_alpha = 12.0
+max_health = 240.0
+hit_radius = 9.0
+rounds_per_second = 55.0
+muzzle_speed = 715.0
+round_damage = 1.8
+dispersion = 6.0
+flares = 0
+chaff = 0
+radar_area = 100.0

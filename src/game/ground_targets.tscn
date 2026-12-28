@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/tank.tscn" id="tank"]
+[ext_resource type="PackedScene" path="res://src/combat/targets/ifv.tscn" id="ifv"]
+[ext_resource type="PackedScene" path="res://src/combat/targets/warehouse.tscn" id="warehouse"]
+[ext_resource type="PackedScene" path="res://src/combat/targets/fuel_tank.tscn" id="fuel_tank"]
+[ext_resource type="PackedScene" path="res://src/combat/targets/ammunition.tscn" id="ammunition"]
+
+[node name="GroundTargets" type="Node3D"]
+process_mode = 1
+
+[node name="Tank1" parent="." instance=ExtResource("tank")]
+transform = Transform3D(-0.0872, 0, -0.9962, 0, 1, 0, 0.9962, 0, -0.0872, 500, 0, -5400)
+
+[node name="Tank2" parent="." instance=ExtResource("tank")]
+transform = Transform3D(0.1736, 0, -0.9848, 0, 1, 0, 0.9848, 0, 0.1736, 455, 0, -5365)
+
+[node name="Tank3" parent="." instance=ExtResource("tank")]
+transform = Transform3D(-0.1736, 0, -0.9848, 0, 1, 0, 0.9848, 0, -0.1736, 450, 0, -5440)
+
+[node name="Tank4" parent="." instance=ExtResource("tank")]
+transform = Transform3D(0.3420, 0, -0.9397, 0, 1, 0, 0.9397, 0, 0.3420, 405, 0, -5330)
+
+[node name="Tank5" parent="." instance=ExtResource("tank")]
+transform = Transform3D(-0.3420, 0, -0.9397, 0, 1, 0, 0.9397, 0, -0.3420, 400, 0, -5475)
+
+[node name="Ifv1" parent="." instance=ExtResource("ifv")]
+transform = Transform3D(0.5000, 0, -0.8660, 0, 1, 0, 0.8660, 0, 0.5000, 2950, 0, 50)
+
+[node name="Ifv2" parent="." instance=ExtResource("ifv")]
+transform = Transform3D(0.4226, 0, -0.9063, 0, 1, 0, 0.9063, 0, 0.4226, 2990, 0, 75)
+
+[node name="Ifv3" parent="." instance=ExtResource("ifv")]
+transform = Transform3D(0.7660, 0, -0.6428, 0, 1, 0, 0.6428, 0, 0.7660, 2915, 0, 80)
+
+[node name="Ifv4" parent="." instance=ExtResource("ifv")]
+transform = Transform3D(0.2588, 0, -0.9659, 0, 1, 0, 0.9659, 0, 0.2588, 2960, 0, 120)
+
+[node name="Warehouse1" parent="." instance=ExtResource("warehouse")]
+transform = Transform3D(0.9848, 0, 0.1736, 0, 1, 0, -0.1736, 0, 0.9848, 9055, 0, -3420)
+
+[node name="Warehouse2" parent="." instance=ExtResource("warehouse")]
+transform = Transform3D(0.9848, 0, 0.1736, 0, 1, 0, -0.1736, 0, 0.9848, 9080, 0, -3425)
+
+[node name="FuelTank1" parent="." instance=ExtResource("fuel_tank")]
+transform = Transform3D(1.0000, 0, 0.0000, 0, 1, 0, -0.0000, 0, 1.0000, 9125, 0, -3435)
+
+[node name="FuelTank2" parent="." instance=ExtResource("fuel_tank")]
+transform = Transform3D(1.0000, 0, 0.0000, 0, 1, 0, -0.0000, 0, 1.0000, 9113, 0, -3414)
+
+[node name="FuelTank3" parent="." instance=ExtResource("fuel_tank")]
+transform = Transform3D(1.0000, 0, 0.0000, 0, 1, 0, -0.0000, 0, 1.0000, 9135, 0, -3412)
+
+[node name="Ammunition1" parent="." instance=ExtResource("ammunition")]
+transform = Transform3D(0.9848, 0, 0.1736, 0, 1, 0, -0.1736, 0, 0.9848, 9065, 0, -3370)
+
+[node name="Ammunition2" parent="." instance=ExtResource("ammunition")]
+transform = Transform3D(0.9659, 0, 0.2588, 0, 1, 0, -0.2588, 0, 0.9659, 9090, 0, -3366)

@@ -1,0 +1,272 @@
+[gd_resource type="Resource" script_class="DamageSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/damage_spec.gd" id="1"]
+[ext_resource type="Script" path="res://src/combat/part_spec.gd" id="2"]
+
+[sub_resource type="Resource" id="FuselageFront"]
+script = ExtResource("2")
+title = "FuselageFront"
+hit_points = 95.5
+toughness = 0.5
+outline = PackedVector2Array(0, -7.48, 0.19, -6.8, 0.34, -6, 0.55, -4.8, 0.8, -3.4, 1.12, -2, -1.12, -2, -0.8, -3.4, -0.55, -4.8, -0.34, -6, -0.19, -6.8)
+low = -0.7
+high = 0.75
+
+[sub_resource type="Resource" id="FuselageMiddle"]
+script = ExtResource("2")
+title = "FuselageMiddle"
+hit_points = 95.5
+toughness = 0.5
+outline = PackedVector2Array(-1.12, -2, 1.12, -2, 1.34, -0.9, 1.34, -0.3, 1.05, 0, 1.05, 2.5, -1.05, 2.5, -1.05, 0, -1.34, -0.3, -1.34, -0.9)
+low = -1
+high = 0.72
+
+[sub_resource type="Resource" id="FuselageRear"]
+script = ExtResource("2")
+title = "FuselageRear"
+hit_points = 100.5
+toughness = 0.5
+outline = PackedVector2Array(-1.05, 2.5, 1.05, 2.5, 1.03, 5.92, 0.6, 5.95, 0.45, 7.09, -0.45, 7.09, -0.6, 5.95, -1.03, 5.92)
+low = -0.85
+high = 0.67
+
+[sub_resource type="Resource" id="WingRoot"]
+script = ExtResource("2")
+title = "WingRoot"
+hit_points = 60.5
+toughness = 0.3
+outline = PackedVector2Array(1.05, -1.14, 2.2, -0.17, 2.2, 2.33, 1.05, 2.15)
+low = -0.06
+high = 0.1
+mirrored = true
+
+[sub_resource type="Resource" id="WingMiddle"]
+script = ExtResource("2")
+title = "WingMiddle"
+hit_points = 43.1
+toughness = 0.3
+outline = PackedVector2Array(2.2, -0.17, 3.4, 0.83, 3.4, 2.52, 2.2, 2.33)
+low = -0.05
+high = 0.08
+mirrored = true
+
+[sub_resource type="Resource" id="WingTip"]
+script = ExtResource("2")
+title = "WingTip"
+hit_points = 40.5
+toughness = 0.3
+outline = PackedVector2Array(3.4, 0.83, 4.7, 1.92, 4.7, 2.95, 3.54, 2.95, 3.54, 2.54, 3.4, 2.52)
+low = -0.05
+high = 0.05
+mirrored = true
+
+[sub_resource type="Resource" id="Flaperon"]
+script = ExtResource("2")
+title = "Flaperon"
+hit_points = 30.5
+toughness = 0.3
+outline = PackedVector2Array(1.07, 2.15, 3.54, 2.54, 3.54, 2.95, 1.07, 2.95)
+low = -0.03
+high = 0.06
+mirrored = true
+
+[sub_resource type="Resource" id="Stabiliser"]
+script = ExtResource("2")
+title = "Stabiliser"
+hit_points = 30.5
+toughness = 0.3
+outline = PackedVector2Array(1.06, 4.23, 2.79, 5.68, 2.79, 6.71, 2.42, 6.98, 1.06, 6.98)
+low = -0.33
+high = 0.03
+mirrored = true
+
+[sub_resource type="Resource" id="Fin"]
+script = ExtResource("2")
+title = "Fin"
+hit_points = 30.5
+outline = PackedVector2Array(-0.05, 4.6, 0.05, 4.6, 0.05, 6.2, -0.05, 6.2)
+low = 1
+high = 3.38
+
+[sub_resource type="Resource" id="Rudder"]
+script = ExtResource("2")
+title = "Rudder"
+hit_points = 27.6
+toughness = 0.3
+outline = PackedVector2Array(-0.04, 6.2, 0.04, 6.2, 0.04, 7, -0.04, 7)
+low = 1.3
+high = 3.1
+
+[sub_resource type="Resource" id="SparRoot"]
+script = ExtResource("2")
+title = "SparRoot"
+hit_points = 20.9
+outline = PackedVector2Array(1.05, 0.29, 2.2, 0.92, 2.2, 1.39, 1.05, 0.9)
+low = -0.05
+high = 0.09
+mirrored = true
+inside = true
+
+[sub_resource type="Resource" id="SparMiddle"]
+script = ExtResource("2")
+title = "SparMiddle"
+hit_points = 19.5
+outline = PackedVector2Array(2.2, 0.92, 3.4, 1.57, 3.4, 1.89, 2.2, 1.39)
+low = -0.04
+high = 0.07
+mirrored = true
+inside = true
+
+[sub_resource type="Resource" id="SparTip"]
+script = ExtResource("2")
+title = "SparTip"
+hit_points = 19.5
+outline = PackedVector2Array(3.4, 1.57, 4.7, 2.28, 4.7, 2.44, 3.4, 1.89)
+low = -0.03
+high = 0.05
+mirrored = true
+inside = true
+
+[sub_resource type="Resource" id="Radar"]
+script = ExtResource("2")
+title = "Radar"
+hit_points = 35.0
+outline = PackedVector2Array(-0.24, -6.5, 0.24, -6.5, 0.32, -5.75, -0.32, -5.75)
+low = -0.33
+high = 0.12
+inside = true
+
+[sub_resource type="Resource" id="Avionics"]
+script = ExtResource("2")
+title = "Avionics"
+hit_points = 19.5
+outline = PackedVector2Array(-0.36, -5.7, 0.36, -5.7, 0.42, -4.9, -0.42, -4.9)
+low = -0.35
+high = 0.25
+inside = true
+
+[sub_resource type="Resource" id="Pilot"]
+script = ExtResource("2")
+title = "Pilot"
+hit_points = 20.0
+outline = PackedVector2Array(-0.26, -4.4, 0.26, -4.4, 0.26, -3.45, -0.26, -3.45)
+low = -0.1
+high = 1.05
+inside = true
+
+[sub_resource type="Resource" id="Cannon"]
+script = ExtResource("2")
+title = "Cannon"
+hit_points = 15.0
+outline = PackedVector2Array(-0.7, -3.4, -0.35, -3.4, -0.35, -1.5, -0.7, -1.5)
+low = 0.05
+high = 0.3
+inside = true
+
+[sub_resource type="Resource" id="TankNose"]
+script = ExtResource("2")
+title = "TankNose"
+hit_points = 120.5
+outline = PackedVector2Array(0.05, -2.95, 0.45, -2.95, 0.45, -2.05, 0.05, -2.05)
+low = -0.2
+high = 0.6
+mirrored = true
+inside = true
+
+[sub_resource type="Resource" id="TankFront"]
+script = ExtResource("2")
+title = "TankFront"
+hit_points = 80.4
+outline = PackedVector2Array(-0.55, -1.95, 0.55, -1.95, 0.55, -1, -0.55, -1)
+low = 0
+high = 0.6
+inside = true
+
+[sub_resource type="Resource" id="TankMiddle"]
+script = ExtResource("2")
+title = "TankMiddle"
+hit_points = 120.5
+outline = PackedVector2Array(-0.65, -0.9, 0.65, -0.9, 0.65, 0.8, -0.65, 0.8)
+low = 0.18
+high = 0.6
+inside = true
+
+[sub_resource type="Resource" id="TankRear"]
+script = ExtResource("2")
+title = "TankRear"
+hit_points = 91.0
+outline = PackedVector2Array(-0.6, 0.9, 0.6, 0.9, 0.6, 2.1, -0.6, 2.1)
+low = 0.18
+high = 0.6
+inside = true
+
+[sub_resource type="Resource" id="TankWing"]
+script = ExtResource("2")
+title = "TankWing"
+hit_points = 40.8
+outline = PackedVector2Array(1.1, -0.25, 3.3, 1.32, 3.3, 1.5, 1.1, 0.33)
+low = -0.04
+high = 0.08
+mirrored = true
+inside = true
+
+[sub_resource type="Resource" id="Engine"]
+script = ExtResource("2")
+title = "Engine"
+hit_points = 50.5
+toughness = 1.6
+outline = PackedVector2Array(-0.44, 2.24, 0.44, 2.24, 0.44, 6.9, -0.44, 6.9)
+low = -0.42
+high = 0.46
+inside = true
+
+[sub_resource type="Resource" id="Oil"]
+script = ExtResource("2")
+title = "Oil"
+hit_points = 17.5
+outline = PackedVector2Array(0.1, 2.5, 0.45, 2.5, 0.45, 3.1, 0.1, 3.1)
+low = -0.75
+high = -0.45
+inside = true
+
+[sub_resource type="Resource" id="TailControls"]
+script = ExtResource("2")
+title = "TailControls"
+hit_points = 60.5
+outline = PackedVector2Array(-0.12, 3, 0.12, 3, 0.12, 5.7, -0.12, 5.7)
+low = 0.48
+high = 0.62
+inside = true
+
+[sub_resource type="Resource" id="WingControls"]
+script = ExtResource("2")
+title = "WingControls"
+hit_points = 60.5
+outline = PackedVector2Array(0.75, 1.8, 1.04, 1.8, 1.04, 2.7, 0.75, 2.7)
+low = -0.03
+high = 0.1
+mirrored = true
+inside = true
+
+[sub_resource type="Resource" id="GearNose"]
+script = ExtResource("2")
+title = "GearNose"
+hit_points = 39.5
+outline = PackedVector2Array(-0.23, -2.75, 0.23, -2.75, 0.23, -1.65, -0.23, -1.65)
+low = -1
+high = -0.77
+inside = true
+
+[sub_resource type="Resource" id="GearMain"]
+script = ExtResource("2")
+title = "GearMain"
+hit_points = 40.8
+outline = PackedVector2Array(0.08, 0.05, 0.65, 0.05, 0.65, 1.33, 0.08, 1.33)
+low = -0.92
+high = -0.4
+mirrored = true
+inside = true
+
+[resource]
+script = ExtResource("1")
+parts = Array[ExtResource("2")]([SubResource("FuselageFront"), SubResource("FuselageMiddle"), SubResource("FuselageRear"), SubResource("WingRoot"), SubResource("WingMiddle"), SubResource("WingTip"), SubResource("Flaperon"), SubResource("Stabiliser"), SubResource("Fin"), SubResource("Rudder"), SubResource("SparRoot"), SubResource("SparMiddle"), SubResource("SparTip"), SubResource("Radar"), SubResource("Avionics"), SubResource("Pilot"), SubResource("Cannon"), SubResource("TankNose"), SubResource("TankFront"), SubResource("TankMiddle"), SubResource("TankRear"), SubResource("TankWing"), SubResource("Engine"), SubResource("Oil"), SubResource("TailControls"), SubResource("WingControls"), SubResource("GearNose"), SubResource("GearMain")])

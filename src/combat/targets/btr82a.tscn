@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/ground_target.tscn" id="base"]
+[ext_resource type="ArrayMesh" path="res://assets/models/btr82a.res" id="model"]
+
+[node name="BTR82A" instance=ExtResource("base")]
+title = "BTR-82A"
+max_health = 50.0
+leans = true
+gun_proof = false
+
+[node name="Model" parent="." index="0"]
+mesh = ExtResource("model")

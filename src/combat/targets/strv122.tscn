@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/ground_target.tscn" id="base"]
+[ext_resource type="ArrayMesh" path="res://assets/models/strv122.res" id="model"]
+
+[node name="Strv122" instance=ExtResource("base")]
+title = "Strv 122"
+max_health = 110.0
+leans = true
+
+[node name="Model" parent="." index="0"]
+mesh = ExtResource("model")

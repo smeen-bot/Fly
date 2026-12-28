@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/combat/ground_weapon.gd" id="1"]
+[ext_resource type="Resource" path="res://src/combat/gbu62.tres" id="2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/gbu62.res" id="model"]
+[ext_resource type="ArrayMesh" path="res://assets/models/gbu62_wings.res" id="wings"]
+
+[node name="GBU62" type="Node3D"]
+script = ExtResource("1")
+spec = ExtResource("2")
+
+[node name="Model" type="MeshInstance3D" parent="."]
+mesh = ExtResource("model")
+
+[node name="Wings" type="MeshInstance3D" parent="."]
+visible = false
+mesh = ExtResource("wings")

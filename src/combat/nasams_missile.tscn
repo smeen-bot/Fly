@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/sam.tscn" id="base"]
+[ext_resource type="Resource" path="res://src/combat/nasams_missile.tres" id="spec"]
+
+[node name="NasamsMissile" instance=ExtResource("base")]
+spec = ExtResource("spec")

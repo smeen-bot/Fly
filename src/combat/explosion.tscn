@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/pyrolux_fx/nodes_3d/pyrolux_explosion_3d.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/sounds/explosion.tres" id="2"]
+
+[node name="Explosion" type="Node3D"]
+process_mode = 1
+script = ExtResource("1")
+style = 3
+radius = 22.0
+smoke_time = 9.0
+scorch = false
+burn_time = 12.0
+light_energy = 30.0
+light_range = 250.0
+
+[node name="Sound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("2")
+unit_size = 300.0
+max_db = -1.0
+max_distance = 10000.0
+autoplay = true

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RadarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/radar_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "N010M"
+reach = 50000.0
+reference_area = 5.0
+farthest = 55000.0
+search_notch = 50.0
+beam = 3.3
+bar_height = 2.5
+gimbal_side = 85.0
+gimbal_down = 40.0
+search_zones = PackedVector3Array(30, 2, 1.7, 30, 4, 3.4, 60, 2, 3.4, 10, 4, 1.2)
+tws_zones = PackedVector3Array(30, 2, 1.7, 30, 4, 3.4, 60, 2, 3.4, 10, 4, 1.2)
+acm_zones = PackedVector4Array(1.75, 1.75, 0, 0.3, 3.5, 33, 23, 1.1, 10, 10, 0, 1.8)
+helmet_zone = Vector4(0, 0, 0, 0)
+acm_reach = 15000.0
+tws_memory = 3.0
+scopes = PackedFloat32Array(50000, 10000, 25000)

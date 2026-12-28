@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/combat/aircraft.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/aircraft/aircraft_sounds.tscn" id="sounds"]
+[ext_resource type="PackedScene" path="res://src/aircraft/plume.tscn" id="plume"]
+[ext_resource type="PackedScene" path="res://src/aircraft/flight_effects.tscn" id="effects"]
+[ext_resource type="AudioStream" path="res://assets/sounds/gun_gsh301_01.wav" id="gun"]
+[ext_resource type="Resource" path="res://src/aircraft/mig29.tres" id="2"]
+[ext_resource type="PackedScene" path="res://src/combat/r73.tscn" id="r73"]
+[ext_resource type="PackedScene" path="res://src/combat/r77.tscn" id="r77"]
+[ext_resource type="ArrayMesh" path="res://assets/models/mig29.res" id="model"]
+
+[sub_resource type="Gradient" id="Gradient_9"]
+colors = PackedColorArray(0.1, 0.1, 0.1, 0.8, 0.43, 0.45, 0.48, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_10"]
+gradient = SubResource("Gradient_9")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_11"]
+spread = 20.0
+initial_velocity_max = 3.0
+gravity = Vector3(0, 1, 0)
+scale_min = 3.0
+scale_max = 9.0
+color_ramp = SubResource("GradientTexture1D_10")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_12"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="SphereMesh_13"]
+material = SubResource("StandardMaterial3D_12")
+radial_segments = 8
+rings = 4
+
+[node name="MiG29" type="Node3D"]
+script = ExtResource("1")
+spec = ExtResource("2")
+muzzle = Vector3(-0.9, 0.3, -3.5)
+
+[node name="Model" type="MeshInstance3D" parent="."]
+mesh = ExtResource("model")
+
+[node name="Flame" type="Node3D" parent="."]
+
+[node name="Jet1" parent="Flame" instance=ExtResource("plume")]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -0.886, -0.367, 8.6)
+
+[node name="Jet2" parent="Flame" instance=ExtResource("plume")]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0.886, -0.367, 8.6)
+
+[node name="Smoke" type="GPUParticles3D" parent="."]
+emitting = false
+amount = 250
+lifetime = 4.0
+local_coords = false
+visibility_aabb = AABB(-1500, -1500, -1500, 3000, 3000, 3000)
+process_material = SubResource("ParticleProcessMaterial_11")
+draw_pass_1 = SubResource("SphereMesh_13")
+
+[node name="Pylons" type="Node3D" parent="."]
+
+[node name="OuterRight" parent="Pylons" instance=ExtResource("r73")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, -0.4, 1.9)
+
+[node name="OuterLeft" parent="Pylons" instance=ExtResource("r73")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, -0.4, 1.9)
+
+[node name="MiddleRight" parent="Pylons" instance=ExtResource("r77")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.54, -0.376, 1.4)
+
+[node name="MiddleLeft" parent="Pylons" instance=ExtResource("r77")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.54, -0.376, 1.4)
+
+[node name="InnerRight" parent="Pylons" instance=ExtResource("r77")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, -0.333, 0.5)
+
+[node name="InnerLeft" parent="Pylons" instance=ExtResource("r77")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, -0.333, 0.5)
+
+[node name="Effects" parent="." instance=ExtResource("effects")]
+wingtip = Vector3(5.6, -0.21, 4.2)
+root_extension = Vector3(1.2, 0.5, -1.8)
+strobe = Vector3(0, 0.5, 1.5)
+
+[node name="Sounds" parent="." instance=ExtResource("sounds")]
+gun_sound = ExtResource("gun")

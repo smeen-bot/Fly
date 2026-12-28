@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MissileSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/missile_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "AIM-120"
+field_of_view = 2.0
+gimbal = 60.0
+track_rate = 40.0
+rear_range = 20000.0
+front_range = 20000.0
+flare_range = 0.0
+sun_angle = 0.0
+flare_reject = 0.0
+coast_time = 1.0
+mass = 60.0
+burnt_mass = 42.0
+thrust = 14000.0
+burn_time = 3.0
+caliber = 0.12
+drag = 1.2
+max_g = 35.0
+full_g_speed = 400.0
+guidance_delay = 0.3
+fuse_delay = 0.8
+life = 20.0
+max_damage = 160.0
+min_damage = 60.0

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AircraftSpec" format=3]
+
+[ext_resource type="Script" path="res://src/flight/aircraft_spec.gd" id="1"]
+[ext_resource type="Resource" path="res://src/aircraft/f16am_damage.tres" id="2"]
+[ext_resource type="Resource" path="res://src/aircraft/f16am_radar.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+chute_drag_area = 21.0
+air_brake_drag = 0.078
+start_fuel = 1850.0
+idle_burn = 0.195
+dry_burn = 1.33
+afterburner_burn = 2.92
+wing_sections = PackedVector2Array(1.63, 0.1308, 2.8, 0.1667, 4.05, 0.2025)
+damage = ExtResource("2")
+radar = ExtResource("3")

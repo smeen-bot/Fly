@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="RadarMissileSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/radar_missile_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "AIM-120A"
+gimbal = 55.0
+max_mach = 4.0
+navigation = 6.0
+mass = 156.49
+burnt_mass = 109.77
+boost_thrust = 26687.5
+boost_time = 1.4
+thrust = 13346.5
+burn_time = 6.7
+caliber = 0.1778
+drag = 0.61
+max_g = 35.0
+max_alpha = 26.0
+guidance_delay = 0.4
+fuse_delay = 1.8
+life = 80.0
+fuse_radius = 12.0
+max_damage = 220.0
+min_damage = 60.0
+launch_zone = PackedVector3Array(1000, 7800, 56000, 5000, 12000, 63000, 10000, 20900, 72000)

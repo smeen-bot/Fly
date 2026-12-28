@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/ground_target.tscn" id="base"]
+[ext_resource type="ArrayMesh" path="res://assets/models/cv9040.res" id="model"]
+
+[node name="CV9040" instance=ExtResource("base")]
+title = "CV9040"
+max_health = 70.0
+leans = true
+gun_proof = false
+
+[node name="Model" parent="." index="0"]
+mesh = ExtResource("model")

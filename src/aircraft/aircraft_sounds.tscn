@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/aircraft/aircraft_sounds.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/sounds/engine_01.wav" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sounds/afterburner_01.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/sounds/gun_vulcan_01.wav" id="4"]
+
+[node name="Sounds" type="Node3D"]
+script = ExtResource("1")
+gun_sound = ExtResource("4")
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("2")
+unit_size = 25.0
+max_db = -6.0
+max_distance = 5000.0
+
+[node name="Afterburner" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("3")
+unit_size = 35.0
+max_db = -6.0
+max_distance = 7000.0
+
+[node name="Gun" type="AudioStreamPlayer3D" parent="."]
+unit_size = 40.0
+max_db = -4.0
+max_distance = 5000.0

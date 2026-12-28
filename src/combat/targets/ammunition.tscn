@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/ground_target.tscn" id="base"]
+[ext_resource type="ArrayMesh" path="res://assets/models/ammunition.res" id="model"]
+
+[node name="Ammunition" instance=ExtResource("base")]
+title = "Ammunition"
+max_health = 90.0
+
+[node name="Model" parent="." index="0"]
+mesh = ExtResource("model")

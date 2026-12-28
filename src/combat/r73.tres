@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MissileSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/missile_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "R-73"
+field_of_view = 4.5
+gate_width = 0.75
+rail_gimbal = 45.0
+gimbal = 75.0
+track_rate = 60.0
+front_range = 3400.0
+flare_range = 10000.0
+sun_angle = 15.0
+flare_reject = 0.0
+coast_time = 1.0
+mass = 105.0
+burnt_mass = 71.0
+thrust = 15600.0
+burn_time = 4.8
+caliber = 0.17
+drag = 1.2
+max_g = 60.0
+max_alpha = 40.0
+navigation = 6.0
+guidance_delay = 0.0
+fuse_delay = 0.5
+life = 20.0
+fuse_radius = 6.0

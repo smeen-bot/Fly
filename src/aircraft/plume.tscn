@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://src/aircraft/plume.gdshader" id="1"]
+
+[sub_resource type="FastNoiseLite" id="noise"]
+frequency = 0.03
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="noise_texture"]
+width = 128
+height = 128
+seamless = true
+noise = SubResource("noise")
+
+[sub_resource type="ShaderMaterial" id="outer"]
+shader = ExtResource("1")
+shader_parameter/noise = SubResource("noise_texture")
+
+[sub_resource type="ShaderMaterial" id="core"]
+shader = ExtResource("1")
+shader_parameter/noise = SubResource("noise_texture")
+shader_parameter/near_colour = Color(1, 0.9, 0.75, 1)
+shader_parameter/far_colour = Color(1, 0.55, 0.25, 1)
+shader_parameter/energy = 5.0
+shader_parameter/diamonds = 6.0
+
+[sub_resource type="CylinderMesh" id="outer_mesh"]
+material = SubResource("outer")
+top_radius = 0.39
+bottom_radius = 0.12
+height = 5.0
+radial_segments = 24
+rings = 16
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="CylinderMesh" id="core_mesh"]
+material = SubResource("core")
+top_radius = 0.27
+bottom_radius = 0.08
+height = 5.0
+radial_segments = 16
+rings = 49
+cap_top = false
+cap_bottom = false
+
+[node name="Plume" type="MeshInstance3D"]
+cast_shadow = 0
+mesh = SubResource("outer_mesh")
+
+[node name="Core" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("core_mesh")
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+light_color = Color(1, 0.55, 0.25, 1)
+light_energy = 0.0
+light_volumetric_fog_energy = 0.0
+omni_range = 9.0

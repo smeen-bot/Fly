@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/combat/aircraft.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/aircraft/aircraft_sounds.tscn" id="sounds"]
+[ext_resource type="Resource" path="res://src/aircraft/tu95.tres" id="2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/tu95.res" id="model"]
+[ext_resource type="Script" path="res://src/aircraft/propellers.gd" id="turning"]
+[ext_resource type="PackedScene" path="res://src/aircraft/tu95_propeller.tscn" id="propeller"]
+[ext_resource type="Script" path="res://src/combat/tail_gunner.gd" id="gunner"]
+[ext_resource type="ArrayMesh" path="res://assets/models/tu95_tail_guns.res" id="guns"]
+[ext_resource type="AudioStream" path="res://assets/sounds/gun_vulcan_01.wav" id="gun"]
+
+[sub_resource type="Gradient" id="Gradient_9"]
+colors = PackedColorArray(0.1, 0.1, 0.1, 0.8, 0.43, 0.45, 0.48, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_10"]
+gradient = SubResource("Gradient_9")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_11"]
+spread = 20.0
+initial_velocity_max = 3.0
+gravity = Vector3(0, 1, 0)
+scale_min = 6.0
+scale_max = 18.0
+color_ramp = SubResource("GradientTexture1D_10")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_12"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="SphereMesh_13"]
+material = SubResource("StandardMaterial3D_12")
+radial_segments = 8
+rings = 4
+
+[node name="Tu95" type="Node3D"]
+script = ExtResource("1")
+spec = ExtResource("2")
+
+[node name="Model" type="MeshInstance3D" parent="."]
+mesh = ExtResource("model")
+
+[node name="Propellers" type="Node3D" parent="."]
+script = ExtResource("turning")
+
+[node name="InnerRightFront" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 6.312, -0.4734, -12.26)
+
+[node name="InnerRightRear" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.312, -0.4734, -11.47)
+
+[node name="OuterRightFront" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, -0.3156, -8.942)
+
+[node name="OuterRightRear" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, -0.3156, -8.153)
+
+[node name="InnerLeftFront" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, -6.312, -0.4734, -12.26)
+
+[node name="InnerLeftRear" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.312, -0.4734, -11.47)
+
+[node name="OuterLeftFront" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, -12.2, -0.3156, -8.942)
+
+[node name="OuterLeftRear" parent="Propellers" instance=ExtResource("propeller")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.2, -0.3156, -8.153)
+
+[node name="TailGunner" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.263, 23.4596)
+script = ExtResource("gunner")
+
+[node name="Guns" type="MeshInstance3D" parent="TailGunner"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+mesh = ExtResource("guns")
+
+[node name="Sound" type="AudioStreamPlayer3D" parent="TailGunner"]
+stream = ExtResource("gun")
+volume_db = -80.0
+pitch_scale = 0.55
+autoplay = true
+unit_size = 40.0
+max_db = -4.0
+max_distance = 5000.0
+
+[node name="Smoke" type="GPUParticles3D" parent="."]
+emitting = false
+amount = 250
+lifetime = 4.0
+local_coords = false
+visibility_aabb = AABB(-1500, -1500, -1500, 3000, 3000, 3000)
+process_material = SubResource("ParticleProcessMaterial_11")
+draw_pass_1 = SubResource("SphereMesh_13")
+
+[node name="Pylons" type="Node3D" parent="."]
+
+[node name="Sounds" parent="." instance=ExtResource("sounds")]

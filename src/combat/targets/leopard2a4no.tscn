@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/ground_target.tscn" id="base"]
+[ext_resource type="ArrayMesh" path="res://assets/models/leopard2a4no.res" id="model"]
+
+[node name="Leopard2A4NO" instance=ExtResource("base")]
+title = "Leopard 2A4NO"
+max_health = 100.0
+leans = true
+
+[node name="Model" parent="." index="0"]
+mesh = ExtResource("model")

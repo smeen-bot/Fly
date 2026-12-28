@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/ground_target.tscn" id="base"]
+[ext_resource type="ArrayMesh" path="res://assets/models/tunguska.res" id="model"]
+[ext_resource type="ArrayMesh" path="res://assets/models/tunguska_turret.res" id="turret"]
+[ext_resource type="PackedScene" path="res://src/combat/anti_air.tscn" id="anti_air"]
+
+[node name="Tunguska" instance=ExtResource("base")]
+title = "2K22 Tunguska"
+max_health = 60.0
+leans = true
+gun_proof = false
+
+[node name="Model" parent="." index="0"]
+mesh = ExtResource("model")
+
+[node name="Turret" type="MeshInstance3D" parent="Model" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0.1)
+mesh = ExtResource("turret")
+
+[node name="AntiAir" parent="." index="2" instance=ExtResource("anti_air")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0.1)
+gun_range = 1500.0

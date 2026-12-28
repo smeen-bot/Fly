@@ -1,0 +1,247 @@
+# Fly: game concept
+
+A 3D jet combat game in Godot 4.8 with a Norwegian theme, like Fjord Defenders: War Thunder-like flying,
+with Ace Combat-like missions later. Colours follow the Fjord Defenders art bible.
+
+## Now
+
+- The game opens on a main menu (`src/game/menu.tscn`): the sandbox, the missions Scramble and Hold the Line, or quit. Esc pauses, and the
+  pause panel leads back to the menu.
+- Mission "Scramble" (`src/game/scramble.gd`): a briefing, then the player starts on the runway while three Tu-95 bombers
+  come in from 50 km west with two MiG-29s beside them. About 4 minutes until they arrive.
+  - Won when every bomber is down. Lost when one comes within 600 m of the base, which is then bombed, or when the player
+    goes down. The end screen shows why, the aircraft shot down and the time.
+  - The bombers (`src/combat/bomber_pilot.gd`) fly straight and never evade. A MiG leaves them for a player within 9 km.
+  - Each bomber has a tail gunner (`src/combat/tail_gunner.gd`) with a twin-barrel GSh-23: 55 rounds a second at 715 m/s. It
+    follows the nearest enemy within 60 degrees of straight back and fires one-second bursts inside 1000 m. In simulation,
+    sitting still behind a bomber brings the F-16 down in about 8 s at 300 m and 27 s at 500 m, but it can be 2 s if a round
+    finds the pilot. Attacks from the front, the side or beyond 1000 m are safe. All but the gun's rate and
+    muzzle speed are estimates.
+  - A bomber has 240 health, so it takes two missiles or about a second of gunfire. Estimate.
+- Mission "Hold the Line" (`src/game/hold_the_line.gd`): eight Nordic vehicles hold the near end of a valley 7.7 km west of the base.
+  45 enemy vehicles drive up it in three waves, 5 minutes apart. The player starts on the runway, always with the ground attack loadout.
+  - Waves: 4 T-80s each time, then 6, 8 and 10 IFVs (every other one a BTR-82A, the rest BMP-2s) and 2, 3 and 4 anti-air vehicles.
+    A MiG-29 comes with each of the last two and hunts only the player.
+  - The line: two Leopard 2A4NO and three CV9030N from Norway, a Strv 122 and a CV9040 from Sweden, a BMP-2MD from Finland.
+    Most Nordic units should stay Norwegian (Andrew, 2026-12-24).
+  - Won when every enemy vehicle is destroyed; the MiGs are optional. Lost when every friendly one is, or when the player goes down.
+  - Vehicles drive in two files at 6 m/s and stop 600 m short of the line, about 6 minutes after setting out. Then both sides shoot.
+    Left alone, the line falls 5.7 minutes after the first wave has stopped (simulated).
+  - The player has 8 ground weapons for 12 to 18 vehicles a wave: they are for tanks and anti-air, and the gun for IFVs.
+  - Anti-air (`src/combat/anti_air.gd`), shown as red triangles, shoots on the move too, and mountains hide the player from it.
+    The 2K22 Tunguska has guns to 1.5 km. The Tor-M1 has missiles to 4.5 km at anything below 3000 m. The Pantsir-S1 has both.
+    In simulation the Tunguska needs about 13 s of fire at 1 km to bring the F-16 down. Strafing and weaving have not been simulated again since
+    the jet got its parts. One missile that touches it brings it down about one time in five and usually damages something. Flares beat it; a hard turn alone does not.
+  - Made simpler than the real ones: their missiles are heat-seekers so that flares work, their ranges are several times shorter, and the
+    Tunguska fires no missiles. For missiles that ignore flares, set `flare_range` to 0 in `src/combat/sam.tres`.
+  - A NASAMS II at the airfield fires at MiGs within 6 km. Its missiles ignore flares. It is only in this mission, so that Scramble plays as it did.
+  - Radio calls (`src/game/radio.gd`) are subtitles: new waves, anti-air ahead, missile launches, waves reaching the line, losses, waves destroyed.
+  - AGM-65Ds follow a moving vehicle. A GBU-62 goes to the spot it was aimed at. The player's blasts hurt friendly vehicles, which have
+    green circles on the HUD and which the pod does not pick up. The player's gun does not hurt them.
+  - The route (`ROUTE`) was picked from the height map: under 18% steep. It crosses the sandbox's depot, which this mission leaves out.
+    No trees grow on their way.
+  - Not in: voices for the radio, difficulty settings, anti-air in the sandbox.
+- Sandbox: the player flies a Royal Norwegian Air Force F-16AM. One sortie: three Russian MiG-29s over snowy fjords.
+  0 starts parked on the runway with the MiGs 25 km away, 9 starts in the air 3 km behind them, and Restart mission in the pause menu, which every mode has, repeats the last start.
+  The number pad does nothing. The sandbox opens on the runway.
+- Mouse aim: the mouse moves an aim circle, and the Instructor (`src/flight/instructor.gd`) flies the nose to it.
+  It works like the F-16's flight computer: it holds 11.5 g and 25 degrees angle of attack, for the keyboard too.
+- Flight model (`src/flight/flight_model.gd`): lift, induced drag, a transonic drag rise, stall with wing drop,
+  dry and afterburner thrust, thinner air with height, controls that stiffen at high speed.
+- F-16AM damage, modelled on War Thunder's (`src/combat/damage_model.gd`, `damage_spec.gd`; the parts are in `src/aircraft/f16am_damage.tres`).
+  Only this jet has it. The MiG-29 and Tu-95 keep one health number and a hit sphere.
+  - 40 parts, each a slab measured on the model. A round goes right through and hurts everything on its way. A warhead throws 80 fragments.
+  - It goes down when the pilot is hit, the fuselage or tail gives way, a wing breaks off further in than the tip, or a burning tank explodes.
+    A dead engine does not count: it can glide to the runway and is repaired there.
+  - Wing sections lose lift and gain drag, so the jet rolls to the hurt side. A cut spar holds a fifth of its strength, so pulling hard breaks
+    the wing. A sound wing holds 740 kN, more than the flight computer asks for, but breaks beyond 1555 km/h indicated.
+    Rolling adds nothing to that load, since the ailerons cancel it. With the full ground attack load, full pull and hard rolls on the keys
+    above 1200 km/h can still overshoot the g limit enough to break a wing.
+  - Tanks leak, seal themselves and burn. After 5 s a fire may go out, ten times as easily above 622 km/h indicated as below 578.
+  - The engine loses power and oil, and seizes about 2 minutes after an oil leak starts. Below 60% power it cannot light the afterburner.
+  - Dead controls leave the stick dead. A dead gun does not fire, a dead radar shows nothing and hides ranges and lead marks, a dead warning system hides missiles.
+  - The HUD draws the parts at the bottom left, with what no longer works beside them.
+  - From War Thunder: hit points, toughness of most parts, chances of leaks and fires, wing strength, top speed, inertia, wing section areas.
+    Estimates: where the parts sit, the fuselage's toughness, how much a round hurts (`harm`), and all the times and rates.
+    `harm` was tuned so that guns bring the jet down in roughly the time they did when it had 100 health.
+  - Not in: ricochets, G-loc, ejecting.
+- F-16AM fuel: starts with 1850 kg, which the recorded weight already includes. That is about 10 minutes of afterburner or 23 at full dry
+  thrust at sea level, and longer higher up. The jet gets lighter as it burns, and refuels when it stops at the airbase. The others never run dry.
+- Missiles under one wing only pull the jet to that side.
+- Right mouse button switches a 25 degree zoom on and off. The mouse slows down to match.
+- Gun spread like the real M61 Vulcan: 80% of rounds within 8 milliradians across (`dispersion` in the aircraft spec).
+  It is constant, and the MiG-29 uses the same figure for now.
+- Guns have unlimited rounds.
+- Radar like War Thunder's (`src/combat/radar.gd`): the AN/APG-66(V)3 on the F-16AM, and on the MiG-29s the N010M, which in War Thunder
+  is on the MiG-29SMT that carries the R-77. The picture is at the bottom right: distance upwards, side to side across.
+  - Search sweeps a zone bar by bar, centred on the nose, and shows what the beam passes. The zone stays level however the aircraft banks, and within 20 degrees
+    of straight up or down goes over to the aircraft's own axes. The zone, its height, its side and the range scale can be changed.
+    It turns at 30 degrees per second, chosen for feel, and sideways only as far as the whole zone stays within the antenna's limit.
+    TWS sweeps a smaller zone faster and guides missiles to several targets without warning them. The zone follows the chosen target, which is not locked, as far as the
+    antenna turns, and turns back to where the pilot had it once the target is lost, 8 s unseen, or let go of with up and down arrow together. War Thunder leaves
+    the zone where the target was lost. The arrow keys do nothing meanwhile. A lock follows one target and warns it.
+    Close combat mode (ACM), whose zones bank with the aircraft, locks the nearest enemy within 18.5 km in a boresight, vertical or HUD zone by itself.
+  - Two lines on the picture mark the target chosen in search or TWS. Only in TWS, and when locked, it is marked in the sky too: a broken green box, red corners for a lock.
+  - Like in War Thunder two faint green lines in the sky show where the beam is: one as high as the zone that moves from side to side, one as wide as
+    the zone that moves from bar to bar. They are gone in the pod's view and once a target is locked. The close combat zone has flashing corners.
+    Colour, width, opacity and corners are from War Thunder's HUD scripts; that the lines span the whole zone is an estimate.
+  - It sees an F-16 at 55 km, bigger aircraft further. It does not see through mountains, past the antenna's limits, or an aircraft that crosses
+    its view at under 30 m/s towards or away from it (20 once locked), unless that is more than 3.5 degrees above it.
+  - A lock also points the AIM-9M's seeker at the target. The HUD says RADAR LOCK when an enemy locks the player.
+  - Estimates: how big each aircraft looks (`radar_area` in the aircraft spec: F-16 3, MiG-29 5, Tu-95 100 square metres, the same from every side), and how long a target is remembered.
+  - Keys, chosen by Andrew: Z lock, 2 next target, 1 search or TWS, 3 close combat, 4 zone, arrow keys turn the scan, up and down arrow together centre it, Left Alt + 4 range scale, Left Alt + R on and off.
+  - Not in: ground and sea modes, the MiG's infrared tracker and helmet sight (the F-16AM's is under cockpit view), jamming, the enemy's search beam on the warning system.
+- Radar missiles (`src/combat/radar_missile.gd`): four AIM-120A under the wings of the F-16AM (two with ground attack) and four R-77 on each MiG-29. Space launches at the locked target, or the one chosen in TWS.
+  - They climb first, guided by the launching jet's radar. From 16 km their own radar takes over, and the jet may turn away. The HUD shows GUIDED, ACTIVE or
+    ALONE, which is flying to where the target should be. The link to the jet ends for good when the jet's radar loses the target or the missile's own takes over. They can take another aircraft near the target for it, a friendly one too.
+  - Notching, as War Thunder players and a developer describe it on the forum: a jet that comes at the missile or goes from it slower than 30 m/s (`seeker_notch`), about 5 degrees
+    to each side of straight across at 300 m/s, hides in the ground's echo. The missile goes blind and flies on to where the jet would be, and sees it again when it leaves
+    the notch, if that is within 15 degrees of where it expects it (`seeker_beam`, War Thunder's). So hold the notch until it has passed, and dive or climb meanwhile.
+    The warning shows the angle between the way the jet flies and the missile, 90 in the notch. It stops when a missile further than 5 km away goes blind.
+  - Against the sky, more than 3.5 degrees above the missile, the notch alone does nothing. There chaff in the notch draws the missile off. Against the ground chaff does nothing.
+  - Flares do nothing. A mountain between, less than 60 m above the ground or sea, or turning straight away early with afterburner also beat it.
+  - Simulated, one R-77 fired from 12 km: straight on it hit; held within 4 degrees of the notch it missed 9 of 9; 6 to 12 degrees off it hit 9 of 9.
+  - Chaff (`src/combat/chaff.gd`): X releases it together with flares, 60 clouds on the F-16AM and the MiG-29. A cloud works for 4 s, within 300 m of the jet. Estimates.
+  - A MiG notches a radar missile as soon as it hears its radar, up to 12 degrees off at random, and dives or climbs once it is blind. It drops chaff within 8 km when that can work.
+    It notices heat seekers within 2 km. Simulated head on, an AIM-120A hit 33 of 72 times fired from 5 to 12 km, 4 of 12 from 15 and 0 of 12 from 20.
+    `DODGE_ERROR` in `ai_pilot.gd` sets how well they dodge.
+  - The warning system hears an active one at any distance, any other missile within 5 km.
+  - A MiG locks within 16 km and fires between 3 and 12 km, 20 s apart, and only while no other R-77 is on its way to the player (`src/combat/ai_pilot.gd`). Nearer it uses the R-73.
+- Heat-seeking missiles that work like War Thunder's: two AIM-9M on the wingtips of the F-16AM, two R-73 on each MiG-29. Space starts the
+  seeker, and fires once it has a lock. Left Alt + Q turns the seeker on and off. X releases flares and chaff. Stopping at the airbase rearms.
+  - Seeker (`src/combat/seeker.gd`): cools for 1 s, searches along the nose, locks the hottest thing in view and
+    follows it to 40 degrees off the nose. It sees a jet from much further behind than in front.
+  - The AIM-9M shuts its eye when it sees a flare and coasts for up to 3 s. The R-73 narrows its view instead.
+  - Missiles add weight and drag until fired. The jet without them flies as it was tuned.
+  - In the cockpit view the helmet points the seeker, up to the same 40 degrees off the nose. A radar lock goes before it. In the chase view it looks along the nose, as before.
+- Ground attack: the main menu switches the jet between four AIM-120A with two AIM-9M and the ground attack loadout
+  (`src/aircraft/f16am_ground_attack.tscn`), for the sandbox and Scramble alike (Hold the Line always uses the second): two AIM-9M, two AIM-120A, six AGM-65D on two triple racks,
+  two GBU-62 JDAM-ER on a new inner pylon on each side, and a targeting pod under the intake.
+  - V looks through the pod (`src/combat/targeting_pod.gd`) and back. The mouse turns it, the right button zooms, and it stays on the
+    spot it was turned to. The jet flies on where the player last aimed; the direct control keys still steer it.
+  - Point of interest, like War Thunder's, with any loadout: the middle mouse button puts a red square on the ground under the aim circle, or in the pod's
+    cross when looking through it, and a pod keeps looking there. Left Alt + middle button removes it, and the pod then looks along the nose.
+    With the pod view, the mouse can still turn the pod away, to place a new point. It goes back when the view is left or a lock let go.
+    Beyond the pod's reach behind the jet it looks along the nose until the point can be seen again.
+    A map to place it on comes later: `set_interest()` in `src/combat/aircraft.gd` takes any spot.
+  - Left Alt + 2 goes round Sidewinder, AIM-120A, AGM-65D and GBU-62, whichever are carried. Left Alt + E locks the target in the pod's cross and lets go of it again.
+    With the AGM-65D, which needs a lock, Space locks too and launches on the next press. The GBU-62 needs none: Space drops it on the
+    target in the cross, or on the ground there. Each launch lets go of the lock. The HUD says why a launch is refused.
+  - The sandbox has five tanks, four IFVs and a supply depot of seven buildings (`src/game/ground_targets.tscn`). They do not move or
+    shoot. The gun destroys IFVs and other light vehicles
+    with about a second of good hits, but does nothing to tanks and buildings.
+  - Not in: Mavericks' own seeker picture, laser guidance, damage to the player's own base, the weight of the pod and racks.
+- The row at the bottom of the screen lists the munitions and flares left, with the one Space launches lit.
+  The pause menu lists the controls (`CONTROLS` in `src/game/dogfight.gd`). They cannot be changed there.
+- Left Alt is the combo key: with it held, other keys get a second job (`_unhandled_input` in
+  `src/game/player_pilot.gd`). Q and E do not yaw while it is held.
+- Flaps (F: raised, take-off, landing) and landing gear (G), from War Thunder's data for the Norwegian F-16AM
+  (`fm/f_16a_block_20_mlu`), in the aircraft spec. With everything stowed the jet flies as it was tuned.
+  - Flaps add lift and drag. From 445 km/h indicated the air pushes them back up, fully by 685, so they never tear off.
+    War Thunder makes take-off 99% of landing on this jet, so the two feel the same.
+  - Gear takes 5 s and adds drag. More than half out above 482 km/h indicated it tears off until the next sortie.
+  - Air brakes (Left Alt + F: open, close) add drag: 0.078, over 2 s, also from that file. They have no speed limit.
+    Only the F-16AM has them.
+  - Estimates: reading the 445 to 685 figures as the air pushing the flaps up, the half-out point, no damage from
+    lost gear, no change in trim. The MiG-29s never use either.
+- Airbase (`src/world/airbase.gd`): runway 34/16 (3000 x 45 m), taxiway and apron on the east coast,
+  16.5 km from the middle of the map. The terrain is levelled around it. Buildings are scenery: nothing hits them.
+  - Around the apron: four hardened shelters, a maintenance hangar, a fire station, a squadron building, the control tower, a fuel
+    depot, a radar dome, blast walls and floodlight masts. Two windsocks by the runway. Built by `tools/models/build.gd`.
+  - The pavement (`src/world/pavement.gdshader`) wears photo scans of asphalt and concrete (`assets/textures/airbase`, CC0), with
+    rubber where jets touch down, worn paint and drifting snow. They are looks only: grip is the same everywhere.
+  - The wheels carry the jet on the pavement only, with the gear fully down. The mouse or Q and E steer. Ctrl brakes once
+    the throttle is at zero. The gear cannot be raised while standing on it.
+  - Sinking faster than 6 m/s, banking more than 12 degrees or leaving the pavement is a crash.
+  - Stopping for 5 s refills missiles, flares and fuel and repairs damage. Torn-off gear cannot be repaired, because
+    without gear there is no landing.
+  - Estimates: every figure under Wheels in the aircraft spec except the wheels' lowest point (the model), the level stand (photos) and the wheelbase (published).
+- Explosions: an air burst when an aircraft is shot down, burning wreckage where it hits (`src/combat/`), drawn by the
+  Pyrolux Lite add-on (`addons/pyrolux_fx`, MIT, github.com/kai777123/godot-4-free-fire-vfx, commit 2576f34).
+- Destroyed vehicles smoke for 20 seconds (`SMOKE_TIME` in `src/combat/ground_target.gd`), buildings for good.
+- Sounds: engine, afterburner, both guns and explosions in `assets/sounds`, synthesised by `tools/sounds/design.py`.
+- Models: the MiG-29, Tu-95MS, weapons, pod, racks and ground targets (`assets/models`) are built by `tools/models/build.gd`, from sizes measured on
+  drawings and photos on Wikimedia Commons. The BTR-82A, BMP-2MD, anti-air, Leopard, CV90 and NASAMS models were instead shaped from published
+  sizes and general knowledge of their looks. The MiG-29's paint is `mig29.svg` and the Tu-95MS's is `tu95.svg`.
+  - The Tu-95MS's eight propellers turn in pairs against each other (`src/aircraft/propellers.gd`), at 3.5 turns a second
+    instead of the real 12.5, which would seem to turn backwards at 60 frames a second. Shot down, they run to a stop.
+- F-16AM model (`assets/models/f16am_665`): the Norwegian jet 665 in its 5000 flight hours paint, made for this game with Blender scripts in
+  `tools/models/f16am_665`. How to build it is in `build.py`, and what it is based on and what is guessed in `SOURCES.md`.
+  - `src/aircraft/moving_parts.gd` moves the flaps, tail, air brakes and gear. On the ground the nose wheel steers, the wheels roll and the legs
+    give under the weight. Looks only: flight, hits and missiles do not depend on it. Bullets start at the model's gun port.
+  - Two fuel tanks can be shown with `fuel_tanks` there. No loadout has them, and they add no fuel, weight or drag.
+  - The engine nozzle and the canopy do not move.
+- Ground (`src/world/terrain.gd`): a noise map smoothed to a point every 14 m, with rock on slopes and snow elsewhere,
+  drawn by the Terrain3D add-on (`addons/terrain_3d`, MIT, v1.1.0). Only its Windows and Linux libraries are included.
+  Crashes use the same heights. `POINTED` limits how sharp a peak can be.
+- Forest (`src/world/trees/forest.gd`): spruce, pine and birch woods on the shores and lower slopes, up to 260 m. None on
+  the air base, around the ground targets or on the convoy route (`OPEN`). Trees are scenery: nothing hits them. Near ones
+  are meshes, far ones pictures; both are made by `tools/models/trees.gd`.
+- Water and sky: wind-driven waves in the fjords and a daylight sky that lights the scene (`Terrain/Sea` and `Sky` in
+  `src/game/dogfight.tscn`), drawn by the Tidewater add-on (`addons/tidewater`, MIT, commit fde756a).
+- Picture (`Environment` in `src/game/dogfight.tscn`): ACES tonemapping, soft shadows in corners (SSAO), and a glow that only things brighter
+  than 1.1 get: flames, tracers, flares, the sun and its glitter on the water, not paint or snow. So the colours of flames are above 1.
+  Godot's own screen-space reflections are off: the water traces its own, and Godot's do not reach it.
+- Flight effects on the F-16AM and MiG-29 (`src/aircraft/flight_effects.gd` and `.tscn`). Looks only, all figures are estimates:
+  - Exhaust plume (`plume.tscn`, `plume.gdshader`): shows from 85% throttle, faint at full dry thrust and full with the afterburner, with shock
+    diamonds and a flickering light. In the targeting pod's view it paints the purple that `thermal.gdshader` turns white-hot, told by the
+    global shader parameter `thermal_view`. Adding light to bright snow looked cold there before.
+  - Vapour off the wingtips and leading-edge root extensions, from 4 g (thickest at 7) or 12 degrees angle of attack (thickest at 20).
+  - Red light on the left wingtip, green on the right, and a white strobe on the back every 1.2 seconds. The pod does not see them.
+    A lost wingtip takes its light and trail along.
+- Cockpit view (Left Alt + V, and back): the second of the two normal views, from the pilot's eyes in a 3D F-16AM MLU cockpit (`src/game/cockpit.gd`, model in
+  `assets/models/f16am_665/f16am_665_cockpit.gltf`). War Thunder's figures are from its files for the Norwegian F-16AM (community datamine 2.63.0.47, read on 2026-12-27).
+  - The view is fixed to the jet and banks with it. The mouse still moves the aim circle, which the Instructor flies to, and the head turns to the circle. That the head
+    does so is an estimate. C turns the head alone, and it returns when let go. Limits from War Thunder: 160 degrees to each side, 85 up, 55 down; so are the smoothing, the
+    0.12 m lean to look back, and the field of view of 90 degrees, 30 zoomed in, taken as the width of the picture (a guess). The head sinks up to 3 cm under g (estimate).
+  - The cockpit is drawn in a 3D world of its own: near the airbase, 16 km from the origin, it would shimmer by 1.5 pixels in the game's.
+  - HUD (`src/game/cockpit_hud.gd`) on the glass, focused far away so that its symbols stay over their place in the sky. Layout and texts from War Thunder's HUD for this jet
+    (Elbit 967), 17 degrees across to fit the glass of this model, with larger type. It can only be read well zoomed in.
+  - Helmet display (`src/game/helmet_display.gd`): War Thunder's TARGO display, which is what it gives the Norwegian F-16AM. It is off within 5.7 degrees of the HUD and
+    29.2 degrees of the instruments. How War Thunder tests that is a guess. It shows no missile warnings and does not mark enemies by itself.
+    Its launch zone is only for the AIM-120A, and only the longest range, because Fly has no figures for the rest.
+  - Helmet lock: 3 goes on from close combat to a zone the helmet aims, 1.5 by 3 degrees, within 60 degrees of the nose and 18.5 km. Z looks there for 0.2 s and locks what it finds.
+    War Thunder's figures. The MiG-29 has no such mode here.
+  - The left screen has the radar's picture, the right one the HUD again. Live gauges: airspeed and Mach, altimeter, horizon, gear lights. All others are painted on.
+  - The game's own marks stay: aim circle, enemy boxes, warnings, damage, and lines for what has no live gauge, such as fuel. The rest of the chase view's HUD is left out.
+  - Not checked against a real Norwegian jet: the panels follow the published layout of the MLU cockpit, simplified.
+- Chase camera (`src/game/player_pilot.gd`): the view widens from 70 to 85 degrees between 240 and 400 m/s, and the camera hangs back up to 1.5 m
+  against the pull. It is never turned by either, and the zoom and the targeting pod keep their own view. All estimates.
+
+## Tuning
+
+- Aircraft: `src/aircraft/f16am.tres` and `mig29.tres`. Defaults in `src/flight/aircraft_spec.gd` are the F-16AM.
+  Mass, lift, drag, thrust, g limit and roll rate are fitted to War Thunder's F-16AM, from flights Andrew recorded
+  with `Record War Thunder flight.bat`. So it pulls 11.5 g, not the real jet's 9. The unit tests hold it to those flights.
+  Level top speed with afterburner was not recorded. The MiG-29 is estimated.
+- Missiles: `src/combat/aim9m.tres` and `r73.tres`. The defaults in `missile_spec.gd` are the AIM-9M, from War Thunder's
+  own figures; its comments mark the estimates. The number carried is the number of missiles under `Pylons` in the
+  aircraft's scene. Flares are in the aircraft spec.
+- Radars: `src/aircraft/f16am_radar.tres` and `mig29_radar.tres`, with the F-16AM's figures as defaults in `radar_spec.gd`. War Thunder's own
+  (us_an_apg_66_v_3 and su_n_010m, read from the community datamine on 2026-12-25), but for the estimates marked there.
+- Radar missiles: `src/combat/aim120.tres` and `r77.tres`, from us_aim_120a and su_r_77. As with the AIM-9M the drag is half War Thunder's CxK. Tail chases
+  then reach 7.8, 12.0 and 20.9 km at 1, 5 and 10 km height with the AIM-120A (War Thunder's table: 8.4, 13.3, 24.5) and 6.5, 10.2 and 17.1 with
+  the R-77 (7.2, 11.6, 23.4). Damage and the notch of their own radar are estimates.
+- Ground weapons: `src/combat/agm65d.tres` and `gbu62.tres`. Mass, thrust, burn time, calibre, g limit, launch angle and guidance delay
+  are War Thunder's (us_agm_65d and us_500lb_gbu_62_jdam_er, read from the community datamine on 2026-12-23). Drag, top speed,
+  the launch range shown on the HUD, blast and damage are estimates, as is the health of each target (`src/combat/targets/`).
+- How tough the F-16AM is: `harm` and `fragment_harm` in `src/combat/damage_spec.gd`. Higher is more fragile.
+- Enemy difficulty: `mig29.tres` (g limit, damage), and the constants in `src/combat/ai_pilot.gd`.
+- Bomber: `src/aircraft/tu95.tres`. Nearly everything in it is an estimate, tuned to cruise at 720 km/h. Its gunner's skill
+  (aim error, reaction, bursts, range) is on the `TailGunner` node in `tu95.tscn`.
+- Missions: exported values on the `Scramble` and `HoldTheLine` nodes in `src/game/dogfight.tscn`: numbers, distances, speeds, and for
+  Hold the Line the time between waves and the vehicles' guns.
+  Anti-air weapons are on the `AntiAir` node of each vehicle in `src/combat/targets/`, with defaults in `anti_air.gd`, and their missile in `sam.tres`. All of Hold the Line's are estimates.
+- Sandbox: exported values on `src/game/dogfight.tscn`. Mouse sensitivity and camera, with its widening and g lag: its `PlayerPilot` node. Eye, head limits and fields of view of the cockpit are there too.
+
+## Assumed, to be confirmed by Andrew
+
+- The feel to match is War Thunder's Realistic mode with mouse aim.
+- The enemy is the MiG-29.
+
+## Later
+
+- Randomized mission loop. Its design is not decided. Scramble's numbers, direction, height and escort could be drawn at random.
+- More Nordic units, mostly Norwegian: the Swedish JAS 39C and Finnish F/A-18C were named by Andrew.
+- Mission ideas: escort a damaged transport home; stop cruise missiles in the fjords; waves of MiGs with landings to
+  rearm; a low run under radar; identify an unknown aircraft; bring a damaged jet home.

@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/combat/targets/ground_target.tscn" id="base"]
+[ext_resource type="ArrayMesh" path="res://assets/models/nasams.res" id="model"]
+[ext_resource type="ArrayMesh" path="res://assets/models/nasams_turret.res" id="turret"]
+[ext_resource type="PackedScene" path="res://src/combat/anti_air.tscn" id="anti_air"]
+[ext_resource type="PackedScene" path="res://src/combat/nasams_missile.tscn" id="sam"]
+
+[node name="Nasams" instance=ExtResource("base")]
+title = "NASAMS II"
+max_health = 60.0
+leans = true
+gun_proof = false
+
+[node name="Model" parent="." index="0"]
+mesh = ExtResource("model")
+
+[node name="Turret" type="MeshInstance3D" parent="Model" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, -0.2)
+mesh = ExtResource("turret")
+
+[node name="AntiAir" parent="." index="2" instance=ExtResource("anti_air")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, -0.2)
+missile = ExtResource("sam")
+missile_near = 500.0
+missile_range = 6000.0
+ceiling = 8000.0
+missile_pause = 8.0

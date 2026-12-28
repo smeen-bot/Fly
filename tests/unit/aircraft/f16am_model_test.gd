@@ -47,6 +47,12 @@ func test_the_cockpit_covers_what_it_replaces() -> void:
 	assert_float(_box("Airframe").size.z).is_greater(14.0)
 
 
+func test_canopy_glass_leaves_the_pilot_in_the_sun() -> void:
+	var glass: MeshInstance3D = _model.find_child("CanopyGlass")
+	assert_int(glass.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	assert_str(glass.mesh.surface_get_material(0).resource_name).is_equal("glass")
+
+
 func test_model_has_the_real_wingspan() -> void:
 	assert_float(_box("Airframe").size.x).is_equal_approx(9.6, 0.2)
 
@@ -166,7 +172,7 @@ func test_import_keeps_the_paint_and_so_do_broken_off_pieces() -> void:
 	var mesh: Mesh = _model.find_child("Airframe").mesh
 	for whole: Mesh in [mesh, load("res://src/aircraft/damage_looks.gd").split(mesh, Transform3D.IDENTITY, AABB())[0]]:
 		var used := range(whole.get_surface_count()).map(func(i: int) -> String: return whole.surface_get_material(i).resource_name)
-		assert_array(used).contains(["f16am_665_body", "f16am_665_tail", "glass"])
+		assert_array(used).contains(["f16am_665_body", "f16am_665_tail"])
 	var paint: StandardMaterial3D = _model.find_child("FlapLeft").mesh.surface_get_material(0)
 	for picture: Texture2D in [paint.albedo_texture, paint.normal_texture, paint.roughness_texture]:
 		assert_int(picture.get_width()).is_equal(4096)

@@ -56,6 +56,7 @@ func _ready() -> void:
 		_strut_ends[wheel] = _parts[STRUTS[wheel][0]].position
 	for side: String in ["Right", "Left"]:
 		_parts["FuelTank" + side].visible = fuel_tanks
+	_parts["CanopyGlass"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # or the pilot sits in the dark
 	_gear.play("gear")
 	_gear.pause()
 	_chute.get_node("Lines").mesh = _chute_lines()

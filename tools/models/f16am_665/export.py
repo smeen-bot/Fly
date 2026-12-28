@@ -68,11 +68,12 @@ cockpit = [o for o in solid if o.get("inside") or o.name in SEEN_FROM_OUTSIDE]
 interior = [things["Interior"]] + [copied(things[name]) for name in SEEN_FROM_OUTSIDE]
 tanks = [o for o in solid if o.get("optional")]
 surfaces = [o for o in solid if o.name.startswith(SURFACES)]
-airframe = [o for o in solid if o not in gear and o not in cockpit + tanks + surfaces and o.name != "Interior"]
+glass = [things["CanopyGlass"], things["CanopyRearGlass"]]  # apart, so that the game can stop it from casting a shadow
+airframe = [o for o in solid if o not in gear and o not in cockpit + tanks + surfaces + glass and o.name != "Interior"]
 airframe.sort(key=lambda o: o.name != "Body")
 
 # Into the intake, and up into the bays
-for thing in airframe:
+for thing in airframe + glass:
     shade(thing, (lambda x, y, z: math.exp(-(z + 3.62) / .42)) if thing.name == "IntakeDuct" else lambda x, y, z: 1)
 for thing in gear:
     if "Bay" in thing.name:
@@ -87,6 +88,7 @@ for side in ("Right", "Left"):
     join("FuelTank" + side, [things["FuelTank" + side], things["FuelTankSeams" + side]])
 join("Interior", interior)
 join("Airframe", airframe)
+join("CanopyGlass", glass)
 join("Cockpit", [o for o in cockpit if o.name not in LIVE])
 save("f16am_665_cockpit.gltf", [things["Cockpit"]] + [things[name] for name in LIVE])
 save("f16am_665.gltf", [o for o in things if o.name != "Cockpit" and o.name not in LIVE])

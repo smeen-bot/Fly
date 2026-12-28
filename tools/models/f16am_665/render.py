@@ -17,6 +17,7 @@ VIEWS = {
     "gear_side": ((-30, 0, 0), 16.4, (0, -.05, .6)), "gear_front": ((0, 30, 0), 10.6, (0, 0, .7)), "gear_quarter": ((-11, 14, .6), None, (0, .2, .1)),
     "gear_main": ((-2.6, 2.3, -.5), None, (-.75, -.95, -1.05)), "gear_nose": ((-2.2, 1.9, -.25), None, (0, 2.5, -1.25)), "gear_under": ((-2.4, 4.4, -4.6), None, (0, .6, -.9)),
     "gear_half": ((-2.4, 4.4, -4.6), None, (0, .6, -.9)), "tanks": ((-11, 14, -.6), None, (0, .2, .1)),
+    "figure": ((-1.1, 1.5, .45), None, (0, 3.95, .72)), "figure_right": ((1.35, .75, .75), None, (0, 3.98, .66)),  # without the canopy
     "surfaces": ((9, -13, 5), None, (0, -2.2, .4))}
 # For "surfaces": landing flaps, full air brakes, stick back and right, some right rudder, front flaps drooped.
 MOVED = {"FlapRight": 8, "FlapLeft": 32, "LeadingEdgeRight": -20, "LeadingEdgeLeft": -20, "StabiliserRight": -16, "StabiliserLeft": -8, "Rudder": 20,
@@ -72,6 +73,9 @@ for name, (place, across, at) in VIEWS.items():
     for thing in bpy.data.objects:
         if thing.get("optional"):
             thing.hide_render = name != "tanks"
+    for thing in bpy.data.objects:
+        if "Canopy" in thing.name:
+            thing.hide_render = name.startswith("figure")
     if name == "surfaces":
         for part, angle in MOVED.items():
             bpy.data.objects[part].matrix_basis @= Matrix.Rotation(math.radians(angle), 4, "X")

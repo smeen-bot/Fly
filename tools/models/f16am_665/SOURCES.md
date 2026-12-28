@@ -26,7 +26,12 @@ The references are git-ignored and are not part of the game.
 - Which instruments and panels there are, and roughly where: the published layout of the MLU cockpit (Lockheed's M1 pilot's guide, facts only, no drawing used) and the screenshots, compared by eye.
 - Every shape, size, dial face, scale and exact place is our own, and simplified: some switches are left out or grouped differently, and readings on the fixed dials are invented.
 - The dial angles are in `panels.py` and are our own.
-- The pilot is a plain figure of our own.
+
+## Pilot
+- All shapes are our own (`pilot.py`, `pilot_body.py`, `pilot_shapes.py`); the folds come from Blender's cloth simulation (`pilot_cloth.py`). The textures are baked from made-up materials (`pilot_paint.py`): no photo is used as a texture.
+- Helmet, visor and its raised cover, mask, fittings, harness and open collar: after `f16am_pilot_example.jpg`, `_3.png` and `_4.png`. Places on the helmet and the mask's size were measured on `_3.png` and `_4.png`, taking the helmet as 0.32 m long; the back of the shell was then shortened by eye. Source of the photos still to be named.
+- Vest and g-suit: after the drawing `f16am_pilot_example_2.jpg`.
+- Guessed: hose routing below the chest connector, everything the photos hide, and all inner measures of the body. No names, patches or labels were copied.
 
 ## Landing gear, pylons and tanks
 - Looks and arrangement: photo `_3.jpg`. The parked jet stands level, measured on `_1.jpg`. Wheel sizes are from the published tyre sizes (18 x 5.7 and 25.5 x 8 inches), wheelbase 4.0 m and track 2.37 m.

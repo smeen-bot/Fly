@@ -1,8 +1,9 @@
-"""Shapes the inside of the F-16AM #665: everything the pilot sees, and a lighter version with a pilot for the view from outside.
+"""Shapes the inside of the F-16AM #665: everything the pilot sees. pilot.py makes the pilot.
 
 Metres in the game's axes, x right, y up, z aft. The eye is where the photos show the pilot's head.
 """
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -557,6 +558,8 @@ def seat(name="Seat", light=False):
             screw(kit, g, x * flip, .034, .004)
         arm = Frame((side * .150, .930, -3.625), (0, .1, -1), (0, 1, 0))
         kit.slab(arm, -.016, .016, -.06, .055, -.03, .02, "seat", chamfer=.004)
+        if light:  # the pilot wears the straps
+            continue
         # Straps over the shoulders and across the lap.
         kit.tube([(side * .070, .790, -3.690), (side * .088, .755, -3.750), (side * .095, .640, -3.800), (side * .110, .480, -3.880), (side * .150, .300, -3.955), (side * .188, .215, -3.985)], .023, "strap", 10, .10)
         kit.tube([(side * .196, .205, -4.00), (side * .165, .200, -4.06), (side * .095, .180, -4.12), (side * .035, .172, -4.15)], .020, "strap", 10, .11)
@@ -564,8 +567,9 @@ def seat(name="Seat", light=False):
         kit.slab(buckle, -.025, .025, -.018, .018, 0, .007, "steel", chamfer=.002)
         hip = Frame((side * .190, .206, -3.995), (-side * .5, 1, .2), (0, 0, -1))
         kit.slab(hip, -.026, .026, -.024, .024, -.012, .009, "steel", chamfer=.004)
-    centre = Frame((0, .176, -4.155), (0, 1, .16), (0, 0, -1))
-    kit.slab(centre, -.026, .026, -.018, .018, 0, .009, "steel", chamfer=.003)
+    if not light:
+        centre = Frame((0, .176, -4.155), (0, 1, .16), (0, 0, -1))
+        kit.slab(centre, -.026, .026, -.018, .018, 0, .009, "steel", chamfer=.003)
     # The firing handle between the knees.
     h = Frame((0, .182, -4.352), (0, 1, .55), (0, 0, -1))
     kit.slab(h, -.042, .042, -.018, .014, -.05, -.012, "seat", chamfer=.004)
@@ -593,32 +597,21 @@ def pedals():
     kit.build("RudderPedals")
 
 
-def pilot():
-    """The view from outside: a pilot in the seat, with less detail."""
+def interior():
+    """The view from outside: the pilot from pilot.blend in a lighter seat, a plain board and brow in front, plain consoles."""
     kit = seat(light=True)
-    # A plain board and brow in front.
     glareshield(kit)
     z = PANEL_Z
     kit.poly([(-.32, .56, z), (.32, .56, z), (.34, .30, z), (.10, .30, z), (.10, .15, z), (-.10, .15, z), (-.10, .30, z), (-.34, .30, z)], "black")
     for side in (-1, 1):
         kit.slab(Frame((side * .19, .42, z), (0, .2, 1)), -.075, .075, -.075, .075, 0, .01, "black")
         kit.slab(Frame((side * .347, .205, -3.95), (0, 1, 0), (0, 0, -1)), -.09, .09, -.38, .38, -.2, 0, "black")
-    ring = lambda c, w, h, n=16, tilt=0.0: [np.array(c) + (w * math.cos(a), h * math.sin(a) * math.sin(tilt), h * math.sin(a) * math.cos(tilt)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
-    # Body, neck, helmet, visor and mask.
-    kit.rings([ring((0, .16, -4.02), .165, .115), ring((0, .28, -3.98), .165, .115), ring((0, .45, -3.92), .175, .120), ring((0, .60, -3.87), .195, .120), ring((0, .69, -3.85), .185, .100), ring((0, .745, -3.845), .10, .075), ring((0, .78, -3.85), .062, .062)], "suit")
-    c = np.array((0, .895, -3.835))
-    rows = [[c + (.118 * math.sin(p) * math.cos(a), .130 * math.cos(p), .142 * math.sin(p) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)] for p in np.linspace(.02, math.pi * .80, 12)]
-    kit.rings(rows, "helmet")
-    visor = [[c + (.122 * math.sin(p) * math.sin(a), .134 * math.cos(p), -.147 * math.sin(p) * math.cos(a)) for a in np.linspace(-1.25, 1.25, 15)] for p in np.linspace(.85, 1.72, 7)]
-    kit.rings(visor, "visor", closed=False, caps=False)
-    m = Frame(c + (0, -.062, -.118), (0, -.35, -1))
-    kit.round(m, 0, 0, [(.052, -.05), (.046, -.012), (.034, .014), (.020, .024)], "black", 16)
-    kit.tube([m.at(0, -.01, .02), (.02, .74, -3.99), (.07, .62, -4.02), (.13, .50, -3.98), (.20, .40, -3.80)], .014, "hose", 10)
-    for side, hand in ((-1, (-.335, .325, -4.20)), (1, (.335, .345, -4.20))):
-        kit.tube([(side * .135, .672, -3.86), (side * .205, .625, -3.865), (side * .245, .52, -3.88), (side * .285, .395, -3.95), (side * .315, .335, -4.08), hand], [.060, .068, .058, .050, .040, .034], "suit", 12)
-        kit.tube([hand, np.array(hand) + (0, .012, -.05)], [.036, .030], "glove", 10)
-        kit.tube([(side * .095, .195, -4.02), (side * .125, .235, -4.20), (side * .140, .270, -4.40), (side * .140, .16, -4.60), (side * .135, .02, -4.82)], [.092, .086, .068, .058, .050], "suit", 12)
-    kit.build("Interior", 45)
+    shell = kit.build("Interior", 45)
+    with bpy.data.libraries.load(str(Path(__file__).with_name("pilot.blend"))) as (_, into):
+        into.objects = ["Pilot"]
+    bpy.data.collections["Cockpit"].objects.link(into.objects[0])
+    with bpy.context.temp_override(active_object=shell, object=shell, selected_objects=[shell, into.objects[0]], selected_editable_objects=[shell, into.objects[0]]):
+        bpy.ops.object.join()
 
 
 def build():
@@ -628,4 +621,4 @@ def build():
     consoles()
     seat()
     pedals()
-    pilot()
+    interior()

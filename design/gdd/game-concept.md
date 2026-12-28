@@ -167,6 +167,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     instead of the real 12.5, which would seem to turn backwards at 60 frames a second. Shot down, they run to a stop.
 - F-16AM model (`assets/models/f16am_665`): the Norwegian jet 665 in its 5000 flight hours paint, made for this game with Blender scripts in
   `tools/models/f16am_665`. How to build it is in `build.py`, and what it is based on and what is guessed in `SOURCES.md`.
+  The pilot seen from outside is built separately by `pilot.py` there.
   - `src/aircraft/moving_parts.gd` moves the flaps, tail, air brakes and gear. On the ground the nose wheel steers, the wheels roll and the legs
     give under the weight. Looks only: flight, hits and missiles do not depend on it. Bullets start at the model's gun port.
   - Two fuel tanks can be shown with `fuel_tanks` there. No loadout has them, and they add no fuel, weight or drag.

@@ -13,7 +13,7 @@ TEXTURES = Path(__file__).resolve().parents[3] / "assets/models/f16am_665"
 # Colour, metallic, roughness, how much light passes: what the painted sheets do not cover.
 MATERIALS = {
     "paint": ((.33, .35, .37), .0, .5, 0), "seal": ((.03, .03, .035), 0, .6, 0), "dark": ((.02, .02, .022), 0, .9, 0),
-    "duct": ((.30, .31, .32), 0, .6, 0), "glass": ((.10, .085, .05), .0, .05, .60), "glass_rear": ((.10, .08, .05), 0, .08, .55),
+    "duct": ((.30, .31, .32), 0, .6, 0), "glass": ((.10, .085, .05), .0, .05, .76), "glass_rear": ((.10, .08, .05), 0, .08, .55),
     "metal": ((.45, .43, .40), 1, .35, 0), "metal_dark": ((.09, .085, .08), .8, .5, 0), "petals": ((.20, .19, .18), .9, .42, 0),
     "nozzle_inside": ((.05, .045, .04), .3, .8, 0), "light_red": ((.6, .02, .01), 0, .2, 0), "light_green": ((.01, .4, .08), 0, .2, 0),
     "light_white": ((.8, .8, .75), 0, .2, 0),
@@ -24,10 +24,8 @@ MATERIALS = {
     "cockpit_green": ((.02, .30, .08), 0, .4, 0), "cockpit_yellow": ((.70, .44, .02), 0, .5, 0), "cockpit_screen": ((.006, .008, .008), 0, .12, 0),
     "cockpit_glass": ((.02, .06, .035), 0, .03, .95), "cockpit_lens": ((.01, .03, .02), .2, .06, 0), "cockpit_clear": ((.55, .55, .52), 0, .2, .35),
     "cockpit_pad": ((.018, .019, .020), 0, .9, 0), "cockpit_grip": ((.022, .022, .023), 0, .5, 0), "cockpit_hose": ((.05, .065, .05), 0, .75, 0),
-    "cockpit_seat": ((.15, .16, .17), 0, .5, 0), "cockpit_cushion": ((.045, .055, .068), 0, .8, 0), "cockpit_strap": ((.24, .26, .29), 0, .85, 0),
-    "cockpit_suit": ((.11, .13, .075), 0, .95, 0), "cockpit_helmet": ((.36, .37, .37), 0, .35, 0), "cockpit_visor": ((.008, .008, .009), .3, .06, 0),
-    "cockpit_glove": ((.05, .055, .04), 0, .9, 0)}
-CLOTH = ("cushion", "strap", "suit", "glove", "pad")  # woven; the cockpit's painted parts have a grain instead
+    "cockpit_seat": ((.15, .16, .17), 0, .5, 0), "cockpit_cushion": ((.045, .055, .068), 0, .8, 0), "cockpit_strap": ((.24, .26, .29), 0, .85, 0)}
+CLOTH = ("cushion", "strap", "pad")  # woven; the cockpit's painted parts have a grain instead
 GRAINED = ("grey", "rail", "black", "seat", "grip")
 
 

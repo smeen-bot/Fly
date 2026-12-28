@@ -5,6 +5,7 @@ Run from the project's folder, all four, since the paint needs the shape and the
   uv run --with numpy --with pillow python tools/models/f16am_665/paint.py tools/models/f16am_665/skin.npz assets/models/f16am_665
   uv run --with numpy --with pillow python tools/models/f16am_665/paint_cockpit.py assets/models/f16am_665
   the first one again, if there were no textures yet
+The pilot comes from pilot.blend, which pilot.py makes (see there).
 Then check_moving.py shows whether moving parts touch, and export.py writes what the game loads; both run on f16am_665.blend.
 """
 import sys

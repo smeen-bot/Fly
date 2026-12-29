@@ -82,25 +82,10 @@ func _run(plane: Aircraft, seconds: float) -> void:
 		plane._physics_process(STEP)
 
 
-func test_ground_under_the_base_is_level_and_just_below_the_pavement() -> void:
-	for x in range(-342, 27, 23):
-		for z in range(-1800, 1801, 100):
-			var at := Airbase.frame() * Vector3(x, 0.0, z)
-			assert_float(_terrain.height_at(at.x, at.z)).is_equal_approx(Airbase.SITE.y - Airbase.KERB, 0.01)
-
-
-func test_both_approaches_are_clear_of_a_2_degree_slope() -> void:
-	for end: float in [-1.0, 1.0]:
-		for out in range(0, 10001, 100):
-			for x: float in [-200.0, 0.0, 200.0]:
-				var at := Airbase.frame() * Vector3(x, 0.0, end * (1500.0 + out))
-				assert_float(_terrain.height_at(at.x, at.z)).is_less(Airbase.SITE.y + 1.0 + out * tan(deg_to_rad(2.0)))
-
-
 func test_pavement_ends_at_the_runway_edge() -> void:
-	assert_float(Airbase.pavement_at(Airbase.frame() * Vector3(22.0, 0.0, 0.0))).is_equal(Airbase.SITE.y)
+	assert_float(Airbase.pavement_at(Airbase.frame() * Vector3(22.0, 0.0, 0.0))).is_equal(Airbase.middle().y)
 	assert_float(Airbase.pavement_at(Airbase.frame() * Vector3(23.0, 0.0, 0.0))).is_equal(-INF)
-	assert_float(Airbase.pavement_at(Airbase.runway_start().origin)).is_equal(Airbase.SITE.y)
+	assert_float(Airbase.pavement_at(Airbase.runway_start().origin)).is_equal(Airbase.middle().y)
 
 
 func test_buildings_stand_beside_the_pavement_on_level_ground_and_clear_of_each_other() -> void:
@@ -110,8 +95,8 @@ func test_buildings_stand_beside_the_pavement_on_level_ground_and_clear_of_each_
 		box = Transform3D(Basis(Vector3.UP, deg_to_rad(building[3])), Vector3(building[1], 0.0, building[2])) * box
 		var ground := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 		assert_float(box.position.y).is_less(-Airbase.KERB) # nothing floats
-		assert_bool(Airbase.LEVELLED.encloses(ground)).is_true()
-		for other: Rect2 in Airbase.PAVED + taken:
+		assert_bool(Airbase.strips()[0].levelled.encloses(ground)).is_true()
+		for other: Rect2 in Airbase.strips()[0].paved + taken:
 			assert_bool(ground.intersects(other)).override_failure_message("%s overlaps %s" % [building, other]).is_false()
 		taken.append(ground)
 
@@ -165,7 +150,7 @@ func test_lands_from_a_final_approach_and_stops_on_the_runway() -> void:
 	assert_bool(plane.alive).is_true()
 	assert_bool(plane.model.on_wheels()).is_true()
 	assert_float(plane.model.velocity.length()).is_less(0.05)
-	assert_float(Airbase.pavement_at(plane.model.position)).is_equal(Airbase.SITE.y)
+	assert_float(Airbase.pavement_at(plane.model.position)).is_equal(Airbase.middle().y)
 
 
 func test_touching_down_too_hard_too_banked_or_off_the_pavement_is_a_crash(sink: float, bank: float, aside: float,
@@ -184,7 +169,7 @@ func test_landing_without_gear_is_a_crash() -> void:
 	assert_bool(plane.alive).is_false()
 
 
-func test_rolling_off_into_the_snow_is_a_crash() -> void:
+func test_rolling_off_into_the_grass_is_a_crash() -> void:
 	var plane := _parked()
 	plane.model.velocity = -Airbase.frame().basis.z * 30.0
 	plane.stick = Vector3(0.0, 1.0, 0.0)

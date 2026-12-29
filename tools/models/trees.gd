@@ -1,13 +1,13 @@
 extends SceneTree
-## Grows the trees in assets/models/trees, draws their textures and takes their pictures for the distance.
+## Grows trees, draws their textures and takes the pictures in assets/models/trees, which are all the game uses.
 ## Run, with a window because it draws: Godot --path . -s res://tools/models/trees.gd
-## Two Norway spruces, a Scots pine and a downy birch, in snow. Metres, foot at the origin. Shaped from knowledge of the
+## Two Norway spruces, a Scots pine and a downy birch, in a winter without snow. Metres, foot at the origin. Shaped from knowledge of the
 ## species; no one else's model or texture is used.
 
 const TreeBaker := preload("res://tools/models/tree_baker.gd")
 const OUT := "res://assets/models/trees/"
 const CELL := 512
-enum { SPRUCE, SPRUCE_SNOW, BIRCH, PINE, PINE_SNOW, PINE_SIDE } # cells of the foliage picture, three to a row
+enum { SPRUCE, BIRCH, PINE, PINE_SIDE } # cells of the foliage picture, two to a row
 
 var _random := RandomNumberGenerator.new()
 var _bark: SurfaceTool
@@ -17,20 +17,12 @@ var _leaves: SurfaceTool
 func _initialize() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DirAccess.make_dir_recursive_absolute(OUT)
-	var foliage: Texture2D = await _picture(OUT + "foliage.res", Vector2i(CELL * 3, CELL * 2), _draw_foliage)
-	var bark: Texture2D = await _picture(OUT + "bark.res", Vector2i(768, 1024), _draw_bark)
+	var foliage: Texture2D = await _picture(Vector2i(CELL * 2, CELL * 2), _draw_foliage)
+	var bark: Texture2D = await _picture(Vector2i(768, 1024), _draw_bark)
 	for kind in Forest.KINDS:
 		var mesh := _grow(kind, foliage, bark)
 		var picture: TreePicture = await TreeBaker.bake_scene(root, mesh)
 		ResourceSaver.save(picture, OUT + kind + "_picture.res", ResourceSaver.FLAG_COMPRESS)
-		for surface in mesh.get_surface_count(): # the baker needed plain materials
-			var material := ShaderMaterial.new()
-			material.shader = load("res://src/world/trees/tree_near.gdshader")
-			material.set_shader_parameter("albedo", [bark, foliage][surface])
-			material.set_shader_parameter("leaf", float(surface))
-			material.set_shader_parameter("crown_center", picture.center)
-			mesh.surface_set_material(surface, material)
-		ResourceSaver.save(mesh, OUT + kind + ".res", ResourceSaver.FLAG_COMPRESS)
 		print(kind, " ", mesh.get_aabb().size)
 	quit()
 
@@ -62,7 +54,7 @@ func _grow(kind: String, foliage: Texture2D, bark: Texture2D) -> ArrayMesh:
 
 # --- Species ---
 
-## Norway spruce: whorls of boughs that point up at the top and hang under the snow lower down.
+## Norway spruce: whorls of boughs that point up at the top and hang lower down.
 func _spruce(height: float, reach: float, skirt: float) -> void:
 	_limb([Vector3.ZERO, Vector3(0.05, height * 0.5, 0), Vector3(0, height, 0)], 0.2, 0.015, 0, 7)
 	var y := skirt
@@ -86,7 +78,6 @@ func _bough(foot: Vector3, turn: float, length: float, slope: float) -> void:
 	var out := Vector3.RIGHT.rotated(Vector3.UP, turn)
 	var side := out.cross(Vector3.UP) * length * 0.42
 	var needles := []
-	var snow := []
 	var curtain := []
 	for i in 4:
 		var s := i / 3.0
@@ -94,11 +85,8 @@ func _bough(foot: Vector3, turn: float, length: float, slope: float) -> void:
 		var hang := Vector3.DOWN * side.length() * 0.45
 		var twist := Vector3.UP * _random.randf_range(-0.05, 0.05) * length
 		needles.append([spine - side + hang + twist, spine, spine + side + hang - twist])
-		var lift := Vector3.UP * (0.03 + 0.05 * sin(s * PI))
-		snow.append([spine - side + hang + twist + lift * 0.5, spine + lift, spine + side + hang - twist + lift * 0.5])
 		curtain.append([spine, spine + Vector3.DOWN * length * 0.27])
 	_sheet(needles, SPRUCE, 0.7)
-	_sheet(snow, SPRUCE_SNOW, 1.6)
 	_sheet(curtain, SPRUCE, 0.1, 0.5)
 
 
@@ -125,21 +113,20 @@ func _pine() -> void:
 
 func _cloud(at: Vector3, size: float) -> void:
 	var turn := Basis(Vector3.UP, _random.randf() * TAU).rotated(Vector3(1, 0, 0), _random.randf_range(-0.3, 0.3))
-	for layer in 2: # needles, then the snow lying on them
-		var dome := []
-		for x in 3:
-			var row := []
-			for z in 3:
-				var flat := Vector3(x - 1, 0, z - 1)
-				row.append(at + turn * (flat * size * (1.0 - 0.12 * layer) + Vector3.UP * size * (0.3 - 0.22 * flat.length_squared() + 0.09 * layer)))
-			dome.append(row)
-		_sheet(dome, PINE + layer, 0.8 + layer)
+	var dome := []
+	for x in 3:
+		var row := []
+		for z in 3:
+			var flat := Vector3(x - 1, 0, z - 1)
+			row.append(at + turn * (flat * size + Vector3.UP * size * (0.3 - 0.22 * flat.length_squared())))
+		dome.append(row)
+	_sheet(dome, PINE, 0.8)
 	for i in 3:
 		var side := turn * Vector3.RIGHT.rotated(Vector3.UP, i * PI / 3.0) * size * 0.95
 		_sheet([[at - side + Vector3.UP * size * 0.7, at - side - Vector3.UP * size * 0.6], [at + side + Vector3.UP * size * 0.7, at + side - Vector3.UP * size * 0.6]], PINE_SIDE, 0.3)
 
 
-## Downy birch in winter: a few white stems and a haze of bare, frosted twigs.
+## Downy birch in winter: a few white stems and a haze of bare twigs.
 func _birch() -> void:
 	for trunk in 3:
 		var height: float = [8.5, 7.2, 5.6][trunk]
@@ -208,7 +195,7 @@ func _sheet(rows: Array, cell: int, upward: float, v_from := 0.0) -> void:
 				var normal := (Vector3(at.x, 0.0, at.z).limit_length(1.0) + Vector3.UP * upward).normalized()
 				var uv := Vector2((i + corner.x) / (rows.size() - 1.0), lerpf(v_from, 1.0, (j + corner.y) / float(across)))
 				uv = uv * 0.98 + Vector2.ONE * 0.01
-				corners.append([at, normal, Vector2((cell % 3 + uv.x) / 3.0, (cell / 3 + uv.y) / 2.0)])
+				corners.append([at, normal, Vector2((cell % 2 + uv.x) / 2.0, (cell / 2 + uv.y) / 2.0)])
 			_triangle(_leaves, corners[0], corners[1], corners[2])
 			_triangle(_leaves, corners[0], corners[2], corners[3])
 
@@ -224,8 +211,8 @@ func _triangle(to: SurfaceTool, a: Array, b: Array, c: Array) -> void:
 
 # --- Pictures ---
 
-## Draws with the 2D renderer, once, and keeps the result in `path`.
-func _picture(path: String, size: Vector2i, draw: Callable) -> Texture2D:
+## Draws with the 2D renderer, once.
+func _picture(size: Vector2i, draw: Callable) -> Texture2D:
 	var view := SubViewport.new()
 	view.size = size
 	view.transparent_bg = true
@@ -249,8 +236,6 @@ func _picture(path: String, size: Vector2i, draw: Callable) -> Texture2D:
 	var texture := PortableCompressedTexture2D.new()
 	texture.keep_compressed_buffer = true
 	texture.create_from_image(image, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSLESS)
-	ResourceSaver.save(texture, path, ResourceSaver.FLAG_COMPRESS)
-	texture.take_over_path(path)
 	return texture
 
 
@@ -260,75 +245,48 @@ func _shade(random: RandomNumberGenerator, color: Color, by := 0.25) -> Color:
 
 
 func _draw_foliage(canvas: Node2D) -> void:
-	for snow: int in 2: # the same bough twice, so that the snow lies on its twigs
-		var random := RandomNumberGenerator.new()
-		random.seed = 7
-		var origin := Vector2(snow * CELL, 0)
-		_draw_twig(canvas, random, origin + Vector2(0, 256), origin + Vector2(500, 256), Color(0.125, 0.185, 0.125), 14.0, snow == 1)
-		var x := 8.0
-		while x < 485.0:
-			for way: float in [-1.0, 1.0]:
-				var length := 236.0 * minf(1.0, 0.45 + x / 170.0) * pow(1.0 - x / 512.0, 0.7) * random.randf_range(0.78, 1.0)
-				var foot := origin + Vector2(x, 256)
-				var tip := foot + Vector2(random.randf_range(0.4, 0.9), way).normalized() * length
-				tip.x = minf(tip.x, origin.x + 500.0)
-				tip.y = clampf(tip.y, 12.0, 500.0)
-				_draw_twig(canvas, random, foot, tip, Color(0.125, 0.185, 0.125), 14.0, snow == 1)
-			x += random.randf_range(17.0, 31.0)
 	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	_draw_twig(canvas, random, Vector2(0, 256), Vector2(500, 256))
+	var x := 8.0
+	while x < 485.0:
+		for way: float in [-1.0, 1.0]:
+			var length := 236.0 * minf(1.0, 0.45 + x / 170.0) * pow(1.0 - x / 512.0, 0.7) * random.randf_range(0.78, 1.0)
+			var foot := Vector2(x, 256)
+			var tip := foot + Vector2(random.randf_range(0.4, 0.9), way).normalized() * length
+			_draw_twig(canvas, random, foot, Vector2(minf(tip.x, 500.0), clampf(tip.y, 12.0, 500.0)))
+		x += random.randf_range(17.0, 31.0)
 	random.seed = 3
-	_draw_birch(canvas, random, Vector2(CELL * 2 + 6, 256), 0.0, 330.0, 4.5, 0)
-	for snow: int in 2: # Scots pine from above: brushes of long needles
-		random.seed = 11
-		var middle := Vector2(256 + snow * CELL, CELL + 256)
-		for i in 40:
-			var at := middle + Vector2.from_angle(i * 2.4) * sqrt(i / 40.0) * 205.0
-			_draw_brush(canvas, random, at, at - middle, snow == 1)
+	_draw_birch(canvas, random, Vector2(CELL + 6, 256), 0.0, 330.0, 4.5, 0)
+	random.seed = 11
+	for i in 40: # Scots pine from above: brushes of long needles
+		var out := Vector2.from_angle(i * 2.4) * sqrt(i / 40.0) * 205.0
+		_draw_brush(canvas, random, Vector2(256, CELL + 256) + out, out)
 	random.seed = 12
-	for i in 34: # and from the side, with snow on the upper brushes
-		var at := Vector2(CELL * 2 + 256, CELL + 256) + Vector2.from_angle(i * 2.4) * Vector2(200.0, 165.0) * sqrt(i / 34.0)
-		_draw_brush(canvas, random, at, Vector2(0, -100), false)
-		if at.y < CELL + 230:
-			_draw_brush(canvas, random, at - Vector2(0, 22), Vector2.ZERO, true)
+	for i in 34: # and from the side
+		var at := Vector2(CELL + 256, CELL + 256) + Vector2.from_angle(i * 2.4) * Vector2(200.0, 165.0) * sqrt(i / 34.0)
+		_draw_brush(canvas, random, at, Vector2(0, -100))
 
 
-func _draw_twig(canvas: Node2D, random: RandomNumberGenerator, from: Vector2, to: Vector2, green: Color, needle: float, snow: bool) -> void:
+## A spruce twig with its needles.
+func _draw_twig(canvas: Node2D, random: RandomNumberGenerator, from: Vector2, to: Vector2) -> void:
 	var length := from.distance_to(to)
 	var along := (to - from) / maxf(length, 1.0)
 	var steps := int(length / 3.4)
-	if not snow:
-		canvas.draw_line(from, to, Color(0.2, 0.15, 0.11), 3.0)
-	var lies := random.randf() * 10.0
+	canvas.draw_line(from, to, Color(0.2, 0.15, 0.11), 3.0)
 	for i in steps:
 		var s := i / float(steps)
 		var at := from + along * length * s
 		for way: float in [-1.0, 1.0]:
-			var tip := at + along.rotated(way * random.randf_range(0.6, 1.1)) * needle * random.randf_range(0.7, 1.25)
-			var color := _shade(random, green.lerp(Color(0.18, 0.25, 0.16), s * 0.5), 0.3)
-			if not snow:
-				canvas.draw_line(at, tip, color, 1.7)
-				if random.randf() < 0.05: # rime
-					canvas.draw_circle(tip, 3.0, Color(0.8, 0.84, 0.9))
-		var clump := sin(lies + s * length * 0.045) + random.randf_range(-0.5, 0.5)
-		var radius := random.randf_range(6.0, 12.0) * (1.0 - s * 0.45)
-		if snow and clump > -0.35:
-			var white := random.randf_range(0.86, 0.96)
-			canvas.draw_circle(at + Vector2(random.randf_range(-7, 7), random.randf_range(-7, 7)), radius, Color(white * 0.95, white * 0.975, white))
+			var tip := at + along.rotated(way * random.randf_range(0.6, 1.1)) * 14.0 * random.randf_range(0.7, 1.25)
+			canvas.draw_line(at, tip, _shade(random, Color(0.125, 0.185, 0.125).lerp(Color(0.18, 0.25, 0.16), s * 0.5), 0.3), 1.7)
 
 
-func _draw_brush(canvas: Node2D, random: RandomNumberGenerator, at: Vector2, lean: Vector2, snow: bool) -> void:
+func _draw_brush(canvas: Node2D, random: RandomNumberGenerator, at: Vector2, lean: Vector2) -> void:
 	var size := random.randf_range(38.0, 52.0)
 	for i in 42:
 		var tip := at + (Vector2.from_angle(random.randf() * TAU) + lean / 260.0) * size * random.randf_range(0.6, 1.0)
-		var color := _shade(random, Color(0.15, 0.215, 0.145), 0.35)
-		if not snow:
-			canvas.draw_line(at, tip, color, 1.7)
-	for i in 16:
-		var spot := at + Vector2.from_angle(random.randf() * TAU) * size * 0.55 * random.randf()
-		var white := random.randf_range(0.86, 0.96)
-		var radius := random.randf_range(5.0, 11.0)
-		if snow:
-			canvas.draw_circle(spot, radius, Color(white * 0.95, white * 0.975, white))
+		canvas.draw_line(at, tip, _shade(random, Color(0.15, 0.215, 0.145), 0.35), 1.7)
 
 
 func _draw_birch(canvas: Node2D, random: RandomNumberGenerator, from: Vector2, angle: float, length: float, width: float, depth: int) -> void:
@@ -336,12 +294,10 @@ func _draw_birch(canvas: Node2D, random: RandomNumberGenerator, from: Vector2, a
 	var steps := 5
 	for i in steps:
 		var next := at + Vector2.from_angle(angle) * length / steps
-		var edge := Rect2(CELL * 2 + 6, 8, CELL - 14, CELL - 16)
+		var edge := Rect2(CELL + 6, 8, CELL - 14, CELL - 16)
 		if not edge.has_point(next):
 			return
 		canvas.draw_line(at, next, _shade(random, Color(0.23, 0.18, 0.175), 0.2), maxf(width, 1.5))
-		if random.randf() < 0.3: # frost
-			canvas.draw_line(at + Vector2(0, -width * 0.4), next + Vector2(0, -width * 0.4), Color(0.8, 0.84, 0.9), maxf(width * 0.5, 1.4))
 		if depth < 3:
 			for way: float in [-1.0, 1.0]:
 				if random.randf() < 0.62:

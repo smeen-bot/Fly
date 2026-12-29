@@ -1,15 +1,14 @@
 class_name Terrain
 extends Node3D
-## A snowy Norwegian coast cut by fjords, made from noise. The same heights drive ground collision and the ground
-## that the Terrain3D add-on draws.
+## The real land around Stavanger, in a winter without snow, made by tools/maps.
+## The same heights drive ground collision and the ground that the Terrain3D add-on draws.
 
 const CELLS := 320
 const CELL_SIZE := 128.0
 const HALF_SIZE := CELLS * CELL_SIZE * 0.5
-const PEAK := 1100.0
-## How far a point may stand above the average of the 8 around it. Lower is rounder.
-const POINTED := 130.0
-## Finer points per cell, smoothed between the ones made from noise. Odd, so that those keep their places.
+## No ground is higher.
+const PEAK := 850.0
+## Points of the height map per cell.
 const FINER := 9
 const SPACING := CELL_SIZE / FINER
 const FINE_WIDTH := (CELLS + 1) * FINER
@@ -19,16 +18,14 @@ const REGION := 1024
 const DRAWN := REGION * 4
 const TEXTURE_SIZE := 512
 const SHORE := Color("#8a8d92")
-## Half-width of a fjord and of the steep wall beside it, in noise units.
-const FJORD := 0.05
-const WALL := 0.16
 const CLOUDS := 90
+const LAND := "res://assets/maps/stavanger.res"
+## Makes the clouds and the trees come out the same every time.
+const SEED := 7
 
-@export var world_seed := 7
-
-var _heights := PackedFloat32Array()
-## The smoothed heights. The first point is half a cell (FINER / 2 points) outside the map.
+## The heights of all points. The first one is half a cell (FINER / 2 points) outside the map.
 var _fine := PackedFloat32Array()
+var _land: RealLand
 
 
 func _ready() -> void:
@@ -36,55 +33,25 @@ func _ready() -> void:
 	_add_ground()
 	_add_sea()
 	_add_trees()
+	_add_city()
 	_add_clouds()
 
 
-## Fills in the heights. Only needed directly when there is no tree, as in tests.
+## Reads the heights, and levels the ground around the runways. Only needed directly when there is no tree, as in tests.
 func generate() -> void:
-	var hills := FastNoiseLite.new()
-	hills.seed = world_seed
-	hills.frequency = 0.00015
-	hills.fractal_octaves = 5
-	var ridges := FastNoiseLite.new()
-	ridges.seed = world_seed + 1
-	ridges.frequency = 0.00011
-	ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	ridges.fractal_octaves = 5
-	# Fjords run along the lines where this noise crosses zero.
-	var fjords := FastNoiseLite.new()
-	fjords.seed = world_seed + 3
-	fjords.frequency = 0.00006
-	fjords.fractal_octaves = 2
-	_heights.resize((CELLS + 1) * (CELLS + 1))
-	for row in CELLS + 1:
-		for column in CELLS + 1:
-			var x := column * CELL_SIZE - HALF_SIZE
-			var z := row * CELL_SIZE - HALF_SIZE
-			var shore := Vector2(x, z).length() / HALF_SIZE + hills.get_noise_2d(z, x) * 0.35
-			var land := (1.0 - smoothstep(0.6, 0.9, shore)) * smoothstep(FJORD, WALL, absf(fjords.get_noise_2d(x, z)))
-			var hill := (hills.get_noise_2d(x, z) + 0.45) * 420.0
-			var ridge := maxf(ridges.get_noise_2d(x, z) + 0.15, 0.0) ** 2 * PEAK
-			_heights[row * (CELLS + 1) + column] = Airbase.level(x, z, lerpf(SEA_FLOOR, maxf(hill, 8.0) + ridge, land))
-	_round_peaks()
-	var fine := Image.create_from_data(CELLS + 1, CELLS + 1, false, Image.FORMAT_RF, _heights.to_byte_array())
-	fine.resize(FINE_WIDTH, FINE_WIDTH, Image.INTERPOLATE_CUBIC)
-	_fine = fine.get_data().to_float32_array()
+	_land = load(LAND)
+	_fine = _land.heights.get_data().to_float32_array()
+	for strip in Airbase.strips():
+		var around := Rect2(strip.middle.x, strip.middle.z, 0.0, 0.0).grow(strip.levelled.size.length() * 0.6 + strip.slopes)
+		for row in range(int((around.position.y + HALF_SIZE) / SPACING), int((around.end.y + HALF_SIZE) / SPACING)):
+			for column in range(maxi(int((around.position.x + HALF_SIZE) / SPACING), 0), int((around.end.x + HALF_SIZE) / SPACING)):
+				var i := row * FINE_WIDTH + column
+				_fine[i] = strip.level((column - FINER / 2) * SPACING - HALF_SIZE, (row - FINER / 2) * SPACING - HALF_SIZE, _fine[i])
 
 
-## Every octave of the ridge noise peaks at the same few spots, which leaves needles hundreds of metres high.
-func _round_peaks() -> void:
-	var width := CELLS + 1
-	var sharp := true
-	while sharp: # lowering a needle can leave its neighbours pointed
-		sharp = false
-		for row in range(1, CELLS):
-			for column in range(1, CELLS):
-				var i := row * width + column
-				var around := (_heights[i - width - 1] + _heights[i - width] + _heights[i - width + 1] + _heights[i - 1]
-						+ _heights[i + 1] + _heights[i + width - 1] + _heights[i + width] + _heights[i + width + 1]) / 8.0
-				if _heights[i] > around + POINTED + 1.0: # the metre makes it settle
-					_heights[i] = around + POINTED
-					sharp = true
+## The share of the ground that woods cover at a point, from 0 to 1.
+func wood_at(x: float, z: float) -> float:
+	return _land.woods.get_pixel(int((x + HALF_SIZE) / SPACING + FINER / 2 + 0.5), int((z + HALF_SIZE) / SPACING + FINER / 2 + 0.5)).r
 
 
 ## Height in metres of the ground, or of the sea surface (0) where that is higher.
@@ -108,7 +75,7 @@ func height_at(x: float, z: float) -> float:
 
 ## True if no ground stands between two points.
 func clear_between(from: Vector3, to: Vector3) -> bool:
-	if minf(from.y, to.y) > PEAK * 2.0:
+	if minf(from.y, to.y) > PEAK:
 		return true
 	var steps := int(from.distance_to(to) / CELL_SIZE)
 	for i in range(1, steps):
@@ -134,7 +101,7 @@ func meet(from: Vector3, way: Vector3, reach: float) -> Vector3:
 				else:
 					gone = middle
 			return from + way * gone
-		if way.y >= 0.0 and at.y > PEAK * 2.0:
+		if way.y >= 0.0 and at.y > PEAK:
 			break
 		clear = gone
 		gone += maxf(above * 0.3, 5.0) # slopes are gentle enough not to be stepped over
@@ -146,32 +113,28 @@ func detail_around(node: Node3D) -> void:
 	$Ground.clipmap_target = node
 
 
-## Snow, with bare rock where it is steep and grey ground along the shore.
+## Grass, with bare rock where it is steep. Both textures are pale, as the land has colours of its own.
 func _add_ground() -> void:
 	var ground := Terrain3D.new()
 	ground.name = "Ground"
 	ground.collision_mode = Terrain3DCollision.DISABLED # the game asks height_at() instead
 	ground.vertex_spacing = SPACING
-	ground.mesh_size = 64
+	ground.mesh_size = 128 # cliffs that stand in the sea need a finer shoreline
 	ground.free_editor_textures = false # they are made here, so they could not be loaded again
 	ground.assets = Terrain3DAssets.new()
 	ground.material = Terrain3DMaterial.new()
 	add_child(ground)
 	ground.change_region_size(REGION)
-	ground.assets.set_texture_asset(0, _texture("Rock", Color("#4b4f56"), Color("#6a6d72"), 0.02, 3))
-	ground.assets.set_texture_asset(1, _texture("Snow", Color("#c8d1da"), Color("#e2e8ee"), 0.008, 4))
+	ground.assets.set_texture_asset(0, _texture("Rock", Color("#a4a4a4"), Color("#f0f0f0"), 0.02, 3))
+	ground.assets.set_texture_asset(1, _texture("Grass", Color("#b4b4b4"), Color("#f8f8f8"), 0.03, 4))
 	ground.material.world_background = Terrain3DMaterial.NONE
 	ground.material.auto_shader_enabled = true
 	for setting: Array in [["auto_base_texture", 0], ["auto_overlay_texture", 1], ["auto_slope", 1.6], ["auto_height_reduction", 0.0]]:
 		ground.material.set_shader_param(setting[0], setting[1])
-	var tints := Image.create(CELLS + 1, CELLS + 1, false, Image.FORMAT_RGBA8)
-	for i in _heights.size():
-		tints.set_pixel(i % (CELLS + 1), i / (CELLS + 1), Color(Color.WHITE if _heights[i] > 12.0 else SHORE, 0.5))
-	tints.resize(FINE_WIDTH, FINE_WIDTH, Image.INTERPOLATE_BILINEAR)
 	var heights := Image.create_from_data(FINE_WIDTH, FINE_WIDTH, false, Image.FORMAT_RF, _fine.to_byte_array())
 	var margin := (DRAWN - CELLS * FINER) / 2
 	var corner := -HALF_SIZE - margin * SPACING
-	ground.data.import_images([_amid(heights, margin, Color(SEA_FLOOR, 0.0, 0.0)), null, _amid(tints, margin, Color(SHORE, 0.5))],
+	ground.data.import_images([_amid(heights, margin, Color(SEA_FLOOR, 0.0, 0.0)), null, _amid(_land.ground, margin, Color(SHORE, 0.5))],
 			Vector3(corner, 0.0, corner), 0.0, 1.0)
 
 
@@ -223,13 +186,20 @@ func _add_trees() -> void:
 	forest.plant(self)
 
 
+func _add_city() -> void:
+	var city := City.new()
+	city.name = "City"
+	add_child(city)
+	city.raise(self, _land.buildings)
+
+
 ## Clouds give a sense of speed at height, where the ground hardly seems to move.
 func _add_clouds() -> void:
 	var puff := SphereMesh.new()
 	puff.radial_segments = 16
 	puff.rings = 8
 	var random := RandomNumberGenerator.new()
-	random.seed = world_seed + 2
+	random.seed = SEED
 	var spots: Array[Transform3D] = []
 	for i in CLOUDS:
 		var centre := Vector3(random.randf_range(-HALF_SIZE, HALF_SIZE), random.randf_range(3000.0, 4200.0),

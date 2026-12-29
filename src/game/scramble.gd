@@ -1,6 +1,6 @@
 class_name Scramble
 extends Node
-## The first mission: bombers with fighter escort fly in from the west to bomb the airbase, and the player starts on
+## The first mission: bombers with fighter escort fly in over the North Sea to bomb Sola, and the player starts on
 ## its runway. Won when every bomber is down, lost when one reaches the base or the player goes down.
 ## Does nothing until begin().
 
@@ -48,7 +48,7 @@ func begin(sortie: Dogfight) -> void:
 	_sortie = sortie
 	var east := Basis.looking_at(Vector3.RIGHT)
 	for i in bomber_count:
-		var over := Vector3(Airbase.SITE.x, height, Airbase.SITE.z + (i - (bomber_count - 1) * 0.5) * spacing)
+		var over := Vector3(Airbase.middle().x, height, Airbase.middle().z + (i - (bomber_count - 1) * 0.5) * spacing)
 		var bomber := sortie.spawn(BOMBER, 1, Transform3D(east, over + Vector3.LEFT * distance), speed)
 		bomber.pilot = BomberPilot.new(bomber, over, speed)
 		bombers.append(bomber)
@@ -67,9 +67,9 @@ func begin(sortie: Dogfight) -> void:
 
 ## What the player reads before taking off.
 func briefing() -> String:
-	return ("%d Tu-95 bombers are coming in from the west to bomb your base, with %d MiG-29s beside them. " \
+	return ("%d Tu-95 bombers are coming in from the west, over the North Sea, to bomb Sola, with %d MiG-29s beside them. " \
 			+ "They arrive in about %d minutes.\n\nTake off and shoot down every bomber before one reaches the base. " \
-			+ "The bombers' tail gunners fire at anything close behind them. The MiGs are optional. Their R-77s ignore flares: turn until the missile is at 90° and hold it there, dive or climb once the warning stops, and use chaff (X) if it comes from below. Or outrun them early, or put a mountain between you. Land and stop on the runway if you need more missiles.") \
+			+ "The bombers' tail gunners fire at anything close behind them. The MiGs are optional. Their R-77s ignore flares: turn until the missile is at 90° and hold it there, dive or climb once the warning stops, and use chaff (X) if it comes from below. Or outrun them early. Land and stop on the runway if you need more missiles.") \
 			% [bomber_count, fighter_count, roundi(distance / speed / 60.0)]
 
 

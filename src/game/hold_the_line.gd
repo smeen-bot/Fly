@@ -1,7 +1,7 @@
 class_name HoldTheLine
 extends Node
-## The ground attack mission: big columns of enemy tanks, IFVs and anti-air vehicles drive up a valley towards a few dug-in
-## Nordic vehicles, with MiGs above the later ones, and the player starts on the runway. Won when every enemy vehicle is destroyed,
+## The ground attack mission: the enemy has landed on the beaches of Jæren to take Sola from the south. Big columns of tanks,
+## IFVs and anti-air vehicles drive up the coast road towards a few dug-in Nordic vehicles, with MiGs above the later ones, and the player starts on the runway. Won when every enemy vehicle is destroyed,
 ## lost when every friendly one is or the player goes down. Does nothing until begin().
 ## Every figure is an estimate.
 
@@ -25,8 +25,8 @@ const NASAMS_PLACE := Vector2(-80.0, 1250.0)
 const FIGHTER := preload("res://src/aircraft/mig29.tscn")
 ## Seconds to watch the last explosion before the result.
 const END_DELAY := 5.0
-## The way up the valley as x and z on the map, ending at the friendly line. Chosen for its gentle slopes.
-const ROUTE: Array[Vector2] = [Vector2(7040, -3072), Vector2(7680, -3200), Vector2(8320, -3328), Vector2(9856, -3328)]
+## Metres along the route at which the first two vehicles of a wave start, so that the last ones are on the road too.
+const HEAD_START := 325.0
 
 enum Outcome { NONE, WON, LOST }
 
@@ -38,7 +38,7 @@ enum Outcome { NONE, WON, LOST }
 ## Seconds from one wave to the next.
 @export var wave_gap := 300.0
 @export_group("Vehicles")
-## m/s up the valley.
+## m/s along the road.
 @export var drive_speed := 6.0
 ## Metres before the line at which the first two vehicles stop, and between one row of two and the next.
 @export var stop_short := 600.0
@@ -59,7 +59,7 @@ enum Outcome { NONE, WON, LOST }
 ## Warns of a wave's anti-air vehicles once the player is this close to one, in metres.
 @export var spotted_range := 7000.0
 @export_group("Fighters")
-## How far west of the valley's mouth they start, in metres, and their height and speed in m/s.
+## How far out over the sea, west of the start of the route, they start, in metres, and their height and speed in m/s.
 @export var mig_distance := 12000.0
 @export var mig_height := 2500.0
 @export var mig_speed := 240.0
@@ -89,8 +89,9 @@ func _ready() -> void:
 func begin(sortie: Dogfight) -> void:
 	_sortie = sortie
 	for i in LINE.size():
-		var place := ROUTE[-1] + Vector2(0.0, (i - (LINE.size() - 1) * 0.5) * friendly_spacing)
-		var friend := _add_vehicle(LINE[i], 0, place, Vector2.LEFT)
+		var facing := CoastRoad.ROUTE[-1].direction_to(CoastRoad.ROUTE[-2])
+		var place := CoastRoad.ROUTE[-1] + facing.orthogonal() * (i - (LINE.size() - 1) * 0.5) * friendly_spacing
+		var friend := _add_vehicle(LINE[i], 0, place, facing)
 		friend.fight(hostiles, gun_range, friendly_damage, reload, float(i) / LINE.size())
 		friend.destroyed.connect(_on_friend_lost)
 		friendlies.append(friend)
@@ -102,11 +103,11 @@ func begin(sortie: Dogfight) -> void:
 
 ## What the player reads before taking off.
 func briefing() -> String:
-	return ("T-80s, IFVs and anti-air vehicles are coming up the valley 8 km west of the base in %d waves, %d minutes apart: " \
-			+ "%d vehicles in all. %d Norwegian, Swedish and Finnish vehicles hold its near end, and cannot hold it alone. " \
-			+ "MiG-29s cover the later waves, with R-77s that ignore flares: turn until the missile is at 90° and hold it there. A NASAMS II guards the airfield.\n\n" \
+	return ("The enemy has landed on the beaches of Jæren to take Sola. T-80s, IFVs and anti-air vehicles drive north on the coast road in %d waves, %d minutes apart: " \
+			+ "%d vehicles in all. %d Norwegian, Swedish and Finnish vehicles hold the road 7 km south of the base, and cannot hold it alone. " \
+			+ "MiG-29s come from the sea with later waves. Flares do not stop their R-77s: turn until the missile is at 90° and hold it there. A NASAMS II guards the airfield.\n\n" \
 			+ "Red triangles are anti-air. The Tunguska's guns reach 1.5 km. The Tor fires heat-seekers to 4.5 km, at anything below 3000 m: " \
-			+ "use flares (X), or put a mountain between you. The Pantsir does both.\n\n" \
+			+ "use flares (X), or stay higher. The Pantsir does both.\n\n" \
 			+ "Save the AGM-65Ds and GBU-62s for the tanks and the anti-air, and strafe the IFVs. Your gun does nothing to a T-80. " \
 			+ "Land and stop on the runway for more weapons. Our vehicles have green circles, and your bombs hurt them too.") \
 			% [tanks.size(), roundi(wave_gap / 60.0), hostiles_expected(), LINE.size()]
@@ -125,12 +126,12 @@ func hostiles_expected() -> int:
 	return _sum(tanks) + _sum(ifvs) + _sum(anti_air)
 
 
-## Enemy vehicles in the valley now.
+## Enemy vehicles on the road now.
 func hostiles_left() -> int:
 	return hostiles.filter(_standing).size()
 
 
-## Enemy anti-air vehicles in the valley now.
+## Enemy anti-air vehicles on the road now.
 func anti_air_left() -> int:
 	return hostiles.filter(func(vehicle: GroundTarget) -> bool: return vehicle.alive and vehicle.anti_air() != null).size()
 
@@ -152,7 +153,7 @@ func next_wave_in() -> float:
 func closest() -> float:
 	var nearest := INF
 	for hostile in hostiles.filter(_standing):
-		nearest = minf(nearest, Vector2(hostile.position.x, hostile.position.z).distance_to(ROUTE[-1]))
+		nearest = minf(nearest, Vector2(hostile.position.x, hostile.position.z).distance_to(CoastRoad.ROUTE[-1]))
 	return nearest
 
 
@@ -175,7 +176,7 @@ func _judge() -> void:
 	if wave == tanks.size() and hostiles_left() == 0:
 		_decide(Outcome.WON, "Every enemy vehicle is destroyed. The line held.")
 	elif friendlies_left() == 0:
-		_decide(Outcome.LOST, "All our vehicles are lost. The enemy is through the valley.")
+		_decide(Outcome.LOST, "All our vehicles are lost. The road to Sola is open.")
 	elif not _sortie.player.alive:
 		_decide(Outcome.LOST, "You went down.")
 
@@ -185,7 +186,7 @@ func _decide(result: Outcome, reason: String) -> void:
 	_reason = reason
 
 
-## A column of two files in lanes of their own, tanks first, and the fighters above it.
+## A column of two files along the road, in lanes of their own, tanks first, and the fighters above it.
 func _send_wave() -> void:
 	var column: Array[PackedScene] = []
 	for i in tanks[wave]:
@@ -195,18 +196,10 @@ func _send_wave() -> void:
 	for i in anti_air[wave]: # spread out behind the tanks
 		column.insert(tanks[wave] + (i + 1) * ifvs[wave] / (anti_air[wave] + 1) + i, ANTI_AIR[i % ANTI_AIR.size()])
 	var vehicles: Array[GroundTarget] = []
-	var along: Array[Vector2] = []
-	for point in ROUTE:
-		along.append(point + Vector2(0.0, (wave - 1) * lane))
-	var way := along[0].direction_to(along[1])
 	for i in column.size():
 		var behind := i / 2 * spacing
-		var aside := Vector2(0.0, (i % 2 - 0.5) * file_gap)
-		var hostile := _add_vehicle(column[i], 1, along[0] + aside - way * behind, way)
-		var stops: Array[Vector2] = []
-		for point in along:
-			stops.append(point + aside)
-		stops[-1] += Vector2.LEFT * (stop_short + behind)
+		var stops := CoastRoad.lane(HEAD_START - behind, CoastRoad.length() - stop_short - behind, (i % 2 - 0.5) * file_gap + (wave - 1) * lane)
+		var hostile := _add_vehicle(column[i], 1, stops[0], stops[0].direction_to(stops[1]))
 		hostile.drive(stops, drive_speed)
 		if hostile.anti_air() == null:
 			hostile.fight(friendlies, gun_range, tank_damage if column[i] == TANK else ifv_damage, reload, float(i) / column.size())
@@ -215,9 +208,9 @@ func _send_wave() -> void:
 		hostiles.append(hostile)
 		vehicles.append(hostile)
 	_columns.append(vehicles)
-	radio.say("Viking, wave %d in the valley: %d T-80s, %d IFVs, %d anti-air." % [wave + 1, tanks[wave], ifvs[wave], anti_air[wave]], Radio.IMPORTANT)
+	radio.say("Viking, wave %d on the coast road: %d T-80s, %d IFVs, %d anti-air." % [wave + 1, tanks[wave], ifvs[wave], anti_air[wave]], Radio.IMPORTANT)
 	for i in migs[wave]:
-		var place := Vector3(ROUTE[0].x - mig_distance, mig_height, ROUTE[0].y + i * 400.0)
+		var place := Vector3(CoastRoad.ROUTE[0].x - mig_distance, mig_height, CoastRoad.ROUTE[0].y + i * 400.0)
 		var fighter := _sortie.spawn(FIGHTER, 1, Transform3D(Basis.looking_at(Vector3.RIGHT), place), mig_speed)
 		fighter.pilot = AiPilot.new(fighter, _sortie.player)
 		fighters.append(fighter)
@@ -227,7 +220,7 @@ func _send_wave() -> void:
 
 ## What the line tells the player once about each wave.
 func _report_waves() -> void:
-	var line := ROUTE[-1]
+	var line := CoastRoad.ROUTE[-1]
 	for i in _columns.size():
 		var left := _columns[i].filter(_standing)
 		if left.is_empty():

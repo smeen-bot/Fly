@@ -8,7 +8,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 - The game opens on a main menu (`src/game/menu.tscn`): the sandbox, the missions Scramble and Hold the Line, or quit. Esc pauses, and the
   pause panel leads back to the menu.
 - Mission "Scramble" (`src/game/scramble.gd`): a briefing, then the player starts on the runway while three Tu-95 bombers
-  come in from 50 km west with two MiG-29s beside them. About 4 minutes until they arrive.
+  come in from 50 km west, over the North Sea, with two MiG-29s beside them. About 4 minutes until they arrive.
   - Won when every bomber is down. Lost when one comes within 600 m of the base, which is then bombed, or when the player
     goes down. The end screen shows why, the aircraft shot down and the time.
   - The bombers (`src/combat/bomber_pilot.gd`) fly straight and never evade. A MiG leaves them for a player within 9 km.
@@ -18,17 +18,17 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     finds the pilot. Attacks from the front, the side or beyond 1000 m are safe. All but the gun's rate and
     muzzle speed are estimates.
   - A bomber has 240 health, so it takes two missiles or about a second of gunfire. Estimate.
-- Mission "Hold the Line" (`src/game/hold_the_line.gd`): eight Nordic vehicles hold the near end of a valley 7.7 km west of the base.
-  45 enemy vehicles drive up it in three waves, 5 minutes apart. The player starts on the runway, always with the ground attack loadout.
+- Mission "Hold the Line" (`src/game/hold_the_line.gd`): the enemy has landed on the beaches of Jæren to take Sola from the south. Eight Nordic
+  vehicles hold the coast road 7.4 km south of the base, and 45 enemy vehicles drive up it in three waves, 5 minutes apart. The player starts on the runway, always with the ground attack loadout.
   - Waves: 4 T-80s each time, then 6, 8 and 10 IFVs (every other one a BTR-82A, the rest BMP-2s) and 2, 3 and 4 anti-air vehicles.
     A MiG-29 comes with each of the last two and hunts only the player.
   - The line: two Leopard 2A4NO and three CV9030N from Norway, a Strv 122 and a CV9040 from Sweden, a BMP-2MD from Finland.
     Most Nordic units should stay Norwegian (Andrew, 2026-12-24).
   - Won when every enemy vehicle is destroyed; the MiGs are optional. Lost when every friendly one is, or when the player goes down.
   - Vehicles drive in two files at 6 m/s and stop 600 m short of the line, about 6 minutes after setting out. Then both sides shoot.
-    Left alone, the line falls 5.7 minutes after the first wave has stopped (simulated).
+    Left alone, the line falls 5.4 minutes after the first wave has stopped (simulated).
   - The player has 8 ground weapons for 12 to 18 vehicles a wave: they are for tanks and anti-air, and the gun for IFVs.
-  - Anti-air (`src/combat/anti_air.gd`), shown as red triangles, shoots on the move too, and mountains hide the player from it.
+  - Anti-air (`src/combat/anti_air.gd`), shown as red triangles, shoots on the move too. Mountains would hide the player from it, but Jæren is flat.
     The 2K22 Tunguska has guns to 1.5 km. The Tor-M1 has missiles to 4.5 km at anything below 3000 m. The Pantsir-S1 has both.
     In simulation the Tunguska needs about 13 s of fire at 1 km to bring the F-16 down. Strafing and weaving have not been simulated again since
     the jet got its parts. One missile that touches it brings it down about one time in five and usually damages something. Flares beat it; a hard turn alone does not.
@@ -38,12 +38,22 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   - Radio calls (`src/game/radio.gd`) are subtitles: new waves, anti-air ahead, missile launches, waves reaching the line, losses, waves destroyed.
   - AGM-65Ds follow a moving vehicle. A GBU-62 goes to the spot it was aimed at. The player's blasts hurt friendly vehicles, which have
     green circles on the HUD and which the pod does not pick up. The player's gun does not hurt them.
-  - The route (`ROUTE`) was picked from the height map: under 18% steep. It crosses the sandbox's depot, which this mission leaves out.
-    No trees grow on their way.
+  - The route (`src/world/coast_road.gd`) follows road 510 where it runs behind Bore beach, 3.1 km of it, except at one bend by a pond. It
+    was picked from the real main roads for few houses, gentle slopes and leading to Sola. No trees or houses stand within 50 m of it.
   - Not in: voices for the radio, difficulty settings, anti-air in the sandbox.
-- Sandbox: the player flies a Royal Norwegian Air Force F-16AM. One sortie: three Russian MiG-29s over snowy fjords.
+- Sandbox: the player flies a Royal Norwegian Air Force F-16AM. One sortie: three Russian MiG-29s over Stavanger.
+  It starts on runway 10 at Sola, facing east, or with 9 in the air over Sola flying east.
   0 starts parked on the runway with the MiGs 25 km away, 9 starts in the air 3 km behind them, and Restart mission in the pause menu, which every mode has, repeats the last start.
   The number pad does nothing. The sandbox opens on the runway.
+- The map, the only one: the real land around Stavanger, in a winter without snow.
+  - The map is 41 km across, from the sea west of Sola to Preikestolen, 33 km east. Its edges sink into the sea, so the rest of Lysefjord is missing.
+  - `assets/maps/stavanger.res` holds the heights, ground colours with the main roads, woods and 124,634 building outlines. `tools/maps/stavanger.py` fetches and
+    prepares them and `tools/maps/build.gd` packs them. Sources and licences: `assets/maps/CREDITS.md`.
+  - Sola (`Airbase.strips()`): runways 10/28 (2448 x 45 m) and 18/36 (2704 x 60 m) where they really are, all at one height. The taxiway, apron
+    and buildings are made up, not Sola's own.
+  - Buildings (`src/world/city.gd`) are plain houses and blocks. Their outlines are real, their colours made up, and their heights estimated
+    from the number of floors or the kind of building. Nothing collides with them.
+  - The targets (`src/game/ground_targets.tscn`) stand on open fields east of the city.
 - Mouse aim: the mouse moves an aim circle, and the Instructor (`src/flight/instructor.gd`) flies the nose to it.
   It works like the F-16's flight computer: it holds 11.5 g and 25 degrees angle of attack, for the keyboard too.
 - Flight model (`src/flight/flight_model.gd`): lift, induced drag, a transonic drag rise, stall with wing drop,
@@ -144,12 +154,11 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     Only the F-16AM has them.
   - Estimates: reading the 445 to 685 figures as the air pushing the flaps up, the half-out point, no damage from
     lost gear, no change in trim. The MiG-29s never use either.
-- Airbase (`src/world/airbase.gd`): runway 34/16 (3000 x 45 m), taxiway and apron on the east coast,
-  16.5 km from the middle of the map. The terrain is levelled around it. Buildings are scenery: nothing hits them.
+- Airbase (`src/world/airbase.gd`): Sola's two runways, with a taxiway and an apron beside 10/28. The terrain is levelled around them. Buildings are scenery: nothing hits them.
   - Around the apron: four hardened shelters, a maintenance hangar, a fire station, a squadron building, the control tower, a fuel
     depot, a radar dome, blast walls and floodlight masts. Two windsocks by the runway. Built by `tools/models/build.gd`.
   - The pavement (`src/world/pavement.gdshader`) wears photo scans of asphalt and concrete (`assets/textures/airbase`, CC0), with
-    rubber where jets touch down, worn paint and drifting snow. They are looks only: grip is the same everywhere.
+    rubber where jets touch down and worn paint. They are looks only: grip is the same everywhere.
   - The wheels carry the jet on the pavement only, with the gear fully down. The mouse or Q and E steer. Ctrl brakes once
     the throttle is at zero. The gear cannot be raised while standing on it.
   - Sinking faster than 6 m/s, banking more than 12 degrees or leaving the pavement is a crash.
@@ -172,12 +181,12 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     give under the weight. Looks only: flight, hits and missiles do not depend on it. Bullets start at the model's gun port.
   - Two fuel tanks can be shown with `fuel_tanks` there. No loadout has them, and they add no fuel, weight or drag.
   - The engine nozzle and the canopy do not move.
-- Ground (`src/world/terrain.gd`): a noise map smoothed to a point every 14 m, with rock on slopes and snow elsewhere,
+- Ground (`src/world/terrain.gd`): the map's heights, a point every 14 m, with rock on slopes and grass elsewhere,
   drawn by the Terrain3D add-on (`addons/terrain_3d`, MIT, v1.1.0). Only its Windows and Linux libraries are included.
-  Crashes use the same heights. `POINTED` limits how sharp a peak can be.
-- Forest (`src/world/trees/forest.gd`): spruce, pine and birch woods on the shores and lower slopes, up to 260 m. None on
-  the air base, around the ground targets or on the convoy route (`OPEN`). Trees are scenery: nothing hits them. Near ones
-  are meshes, far ones pictures; both are made by `tools/models/trees.gd`.
+  Crashes use the same heights.
+- Forest (`src/world/trees/forest.gd`): spruce, pine and birch where satellites saw woods, up to 600 m. None on
+  the air base or on the enemy's way in Hold the Line. Trees are scenery: nothing hits them. All of
+  them are flat pictures that face the camera, at every distance, made by `tools/models/trees.gd`. One closer than its own size is not drawn.
 - Water and sky: wind-driven waves in the fjords and a daylight sky that lights the scene (`Terrain/Sea` and `Sky` in
   `src/game/dogfight.tscn`), drawn by the Tidewater add-on (`addons/tidewater`, MIT, commit fde756a).
 - Picture (`Environment` in `src/game/dogfight.tscn`): ACES tonemapping, soft shadows in corners (SSAO), and a glow that only things brighter

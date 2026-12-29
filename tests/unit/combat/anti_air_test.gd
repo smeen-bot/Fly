@@ -134,7 +134,7 @@ func test_destroyed_vehicle_stops_shooting() -> void:
 func test_mountains_hide_aircraft() -> void:
 	_terrain.generate()
 	var tor := _vehicle("tor")
-	tor.position = Vector3(7040.0, _terrain.height_at(7040.0, -3072.0), -3072.0)
+	tor.position = Vector3(2000.0, _terrain.height_at(2000.0, -2250.0), -2250.0) # among the hills east of Sandnes
 	var jet := _jet(Vector3.ZERO, 0, 1.0)
 	var seen := {60.0: 0, 2000.0: 0} # by height in metres above it, or above the ground when low
 	for height: float in seen:

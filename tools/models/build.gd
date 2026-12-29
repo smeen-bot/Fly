@@ -21,7 +21,6 @@ const PALE := Color("#7e8182")
 const GREENISH := Color("#555c54")
 const DOOR := Color("#59655c")
 const DARK_STEEL := Color("#343a3f")
-const SNOW := Color("#d5dde5")
 
 ## One entry for each surface: corner positions, normals, colours and UVs of its triangles.
 var _surfaces := {}
@@ -832,7 +831,6 @@ func _shelter(file: String, open: bool) -> void:
 		_add("detail", _block(Vector3(-9.0, -0.6, 1.6), Vector3(9.0, 7.3, 1.78)), Color("#0b0c0e"))
 		for x: float in [-4.5, 0.0, 4.5]:
 			_add("lit", _block(Vector3(x - 0.9, 5.6, 1.5), Vector3(x + 0.9, 5.72, 1.6)))
-	_add("detail", _snow_on_arch(2.2, 35.6, 12.4, 9.4), SNOW)
 	_save_building(file)
 
 
@@ -844,36 +842,6 @@ func _arch(z: float, half: float, height: float) -> PackedVector3Array:
 		ring.append(Vector3(signf(cos(angle)) * pow(absf(cos(angle)), 0.8) * half, pow(sin(angle), 0.8) * height, z))
 	ring.append(Vector3(-half, -0.6, z))
 	return ring
-
-
-## Snow lying on the top of an arch, thinning out towards uneven edges.
-func _snow_on_arch(from: float, to: float, half: float, height: float) -> PackedVector3Array:
-	var rings := []
-	for k in 41:
-		var z := lerpf(from, to, k / 40.0)
-		var low := PI * (0.25 + 0.025 * sin(k * 0.45) + 0.012 * sin(k * 1.1))
-		var high := PI * (0.75 + 0.025 * sin(k * 0.37 + 2.0) + 0.012 * sin(k * 0.9))
-		var top := PackedVector3Array()
-		var under := PackedVector3Array()
-		for i in 13:
-			var angle := lerpf(low, high, i / 12.0)
-			var at := Vector3(signf(cos(angle)) * pow(absf(cos(angle)), 0.8) * half, pow(sin(angle), 0.8) * height, z)
-			var deep := 0.03 + 0.45 * sin(PI * i / 12.0) * (0.25 if k in [0, 40] else 1.0)
-			top.append(at + Vector3(cos(angle), sin(angle), 0.0) * deep)
-			under.append(at - Vector3(cos(angle), sin(angle), 0.0) * 0.3)
-		under.reverse()
-		top.append_array(under)
-		rings.append(top)
-	return _loft(rings)
-
-
-## Snow on a flat roof, sloping off at its edges.
-func _snow_on_roof(low: Vector3, high: Vector3) -> void:
-	var middle := (low + high) * 0.5
-	_add("detail", _loft([_box_ring(low.z, high.x - middle.x, low.y + 0.02, low.y - 0.05, middle.x),
-			_box_ring(low.z + 0.9, high.x - middle.x - 0.3, high.y, low.y - 0.05, middle.x),
-			_box_ring(high.z - 0.9, high.x - middle.x - 0.3, high.y, low.y - 0.05, middle.x),
-			_box_ring(high.z, high.x - middle.x, low.y + 0.02, low.y - 0.05, middle.x)]), SNOW)
 
 
 ## Windows in a row along a wall. The wall's origin is at its foot, and it faces its own -z.
@@ -927,11 +895,8 @@ func _maintenance_hangar() -> void:
 		return PackedVector3Array([Vector3(reach, 17.0 - drop + low, z), Vector3(reach, 17.0 - drop + low + thick, z), Vector3(0, 17.0 + low + thick, z),
 				Vector3(-reach, 17.0 - drop + low + thick, z), Vector3(-reach, 17.0 - drop + low, z), Vector3(0, 17.0 + low, z)])
 	_add("metal", _loft([roof.call(-0.2, 28.8, -0.05, 0.4), roof.call(42.8, 28.8, -0.05, 0.4)]), Color("#4d565c"))
-	_add("detail", _loft([roof.call(0.8, 26.6, 0.33, 0.04), roof.call(2.0, 26.0, 0.33, 0.3), roof.call(24.0, 27.2, 0.33, 0.34),
-			roof.call(40.5, 25.8, 0.33, 0.3), roof.call(42.0, 26.5, 0.33, 0.04)]), SNOW)
 	for z: float in [10.0, 21.0, 32.0]: # vents on the ridge
 		_add("detail", _block(Vector3(-1.0, 16.8, z - 1.0), Vector3(1.0, 18.3, z + 1.0)), Color("#9aa3a8"))
-		_add("detail", _block(Vector3(-1.3, 18.3, z - 1.3), Vector3(1.3, 18.5, z + 1.3)), SNOW)
 	# Six sliding doors on two rails, each with a strip of windows.
 	_add("detail", _block(Vector3(-23.6, 11.0, -0.3), Vector3(23.6, 12.2, 0.7)), DARK_STEEL)
 	_add("detail", _block(Vector3(-23.6, -0.1, -0.3), Vector3(23.6, 0.06, 0.7)), DARK_STEEL)
@@ -946,19 +911,17 @@ func _maintenance_hangar() -> void:
 	# Offices and stores along one side.
 	_add("concrete", _block(Vector3(28.0, -0.6, 6.0), Vector3(35.0, 4.6, 36.0)), PALE.lightened(0.1))
 	_add("detail", _block(Vector3(27.9, 4.6, 5.7), Vector3(35.3, 4.9, 36.3)), DARK_STEEL)
-	_snow_on_roof(Vector3(28.1, 4.9, 6.0), Vector3(35.0, 5.25, 36.0))
 	_windows(_wall(Vector3(28.0, 0.0, 6.0), 0.0), 2.6, 6.6, 2, 1.3, Vector2(1.4, 1.4), 2)
 	_doorway(_wall(Vector3(28.0, 0.0, 6.0), 0.0), 1.4)
 	_windows(_wall(Vector3(35.0, 0.0, 6.0), -90.0), 1.0, 29.0, 9, 1.3, Vector2(1.6, 1.4), 1)
 	_save_building("maintenance_hangar")
 
 
-## A flat-roofed block between its lowest and highest corners, with a plinth and snow on the roof.
+## A flat-roofed block between its lowest and highest corners, with a plinth.
 func _hall(low: Vector3, high: Vector3, surface: String, colour: Color) -> void:
 	_add(surface, _block(Vector3(low.x, -0.6, low.z), high), colour)
 	_add("concrete", _block(Vector3(low.x - 0.12, -0.6, low.z - 0.12), Vector3(high.x + 0.12, 0.6, high.z + 0.12)), PALE)
 	_add("detail", _block(Vector3(low.x - 0.25, high.y, low.z - 0.25), Vector3(high.x + 0.25, high.y + 0.45, high.z + 0.25)), DARK_STEEL)
-	_snow_on_roof(Vector3(low.x, high.y + 0.45, low.z), Vector3(high.x, high.y + 0.8, high.z))
 
 
 func _control_tower() -> void:
@@ -981,7 +944,6 @@ func _control_tower() -> void:
 	_add("concrete", _upright(at, [[25.1, 5.6], [26.2, 5.6]], 8), PALE.lightened(0.16))
 	_add("glass", _upright(at, [[26.2, 5.5], [29.4, 6.4]], 8))
 	_add("detail", _upright(at, [[29.4, 0.0], [29.4, 7.2], [30.0, 7.4], [30.3, 7.2], [30.3, 0.0]], 8), Color("#565e63"))
-	_add("detail", _upright(at, [[30.28, 6.9], [30.55, 6.3], [30.6, 0.0]], 8), SNOW)
 	for i in 8:
 		var corner := Vector3(cos(TAU * (i + 0.5) / 8.0), 0.0, sin(TAU * (i + 0.5) / 8.0))
 		var next := Vector3(cos(TAU * (i + 1.5) / 8.0), 0.0, sin(TAU * (i + 1.5) / 8.0))
@@ -1014,12 +976,10 @@ func _squadron_building() -> void:
 	for x: float in [-1.9, -0.63, 0.63, 1.9]:
 		_add("detail", _block(Vector3(x - 0.06, 0.1, -1.02), Vector3(x + 0.06, 7.6, -0.9)), DARK_STEEL)
 	_add("detail", _block(Vector3(-3.4, 2.8, -3.2), Vector3(3.4, 3.1, -0.8)), DARK_STEEL)
-	_add("detail", _block(Vector3(-3.3, 3.1, -3.1), Vector3(3.3, 3.3, -0.9)), SNOW)
 	for x: float in [-3.1, 3.1]:
 		_add("detail", _rod(Vector3(x, -0.3, -3.0), Vector3(x, 2.8, -3.0), 0.08), DARK_STEEL)
 	for x: float in [-13.0, 9.0]: # air handling
 		_add("detail", _block(Vector3(x, 8.0, 5.0), Vector3(x + 4.5, 9.9, 8.0)), Color("#a3aaad"))
-		_add("detail", _block(Vector3(x + 0.1, 9.9, 5.1), Vector3(x + 4.4, 10.1, 7.9)), SNOW)
 		_add("detail", _block(Vector3(x + 0.4, 8.5, 4.93), Vector3(x + 4.1, 9.6, 5.0)), DARK)
 	_save_building("squadron_building")
 
@@ -1050,7 +1010,7 @@ func _fuel_depot() -> void:
 	for x: float in [-16.0, 0.0, 16.0]:
 		var at := Vector3(x, 0, 17)
 		_add("detail", _upright(at, [[-0.6, 6.0], [8.0, 6.0]], 32), Color("#c6cac8"))
-		_add("detail", _upright(at, [[8.0, 6.0], [9.0, 0.0]], 32), SNOW)
+		_add("detail", _upright(at, [[8.0, 6.0], [9.0, 0.0]], 32), Color("#8f9493"))
 		for y: float in [2.6, 5.2, 7.9]:
 			_add("detail", _upright(at, [[y, 6.0], [y, 6.08], [y + 0.18, 6.08], [y + 0.18, 6.0]], 32), Color("#9da3a2"))
 		_add("detail", _upright(at, [[8.95, 0.0], [8.95, 0.35], [9.5, 0.35], [9.5, 0.0]], 12), DARK_STEEL)
@@ -1105,7 +1065,6 @@ func _blast_wall() -> void:
 		_add("concrete", _loft([_box_ring(-1.1, 1.48, 0.25, -0.6, x), _box_ring(-0.35, 1.48, 0.7, -0.6, x), _box_ring(-0.18, 1.48, 4.2, -0.6, x),
 				_box_ring(0.18, 1.48, 4.2, -0.6, x), _box_ring(0.35, 1.48, 0.7, -0.6, x), _box_ring(1.1, 1.48, 0.25, -0.6, x)]),
 				PALE.darkened(0.06 * (i * 5 % 4)))
-		_add("detail", _block(Vector3(x - 1.4, 4.2, -0.17), Vector3(x + 1.4, 4.34, 0.17)), SNOW)
 	_save_building("blast_wall")
 
 

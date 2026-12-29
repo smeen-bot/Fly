@@ -15,16 +15,17 @@ uniform float bounding_radius = 5.0;
 uniform float alpha_cutoff = 0.28;
 uniform float shadow_depth_bias_m = 0.30; // Gentle push away from sun prevents flat-quad self-acne on main pass
 
-uniform vec2 fade = vec2(40.0, 60.0);
-uniform vec3 viewer;
-
 varying vec3 v_p_quad_loc;
-varying vec3 v_sun_dir_local;
+varying flat vec3 v_sun_dir_local;
+// The baked view nearest to the sun, the same for the whole tree
+varying flat vec2 v_nearest;
+varying flat vec3 v_f_dir;
+varying flat vec3 v_f_right;
+varying flat vec3 v_f_up;
 varying vec3 v_sun_dir_world;
 varying vec3 v_center_world;
 varying vec3 v_p_quad_world;
 varying float v_r_world;
-varying float v_lod_fade;
 
 void vertex() {
 	float sx = length(MODEL_MATRIX[0].xyz);
@@ -37,66 +38,46 @@ void vertex() {
 	vec3 center_world = (MODEL_MATRIX * vec4(bounding_center, 1.0)).xyz;
 	v_center_world = center_world;
 
-	float lod_f = picture_share(MODEL_MATRIX[3].xyz, viewer, fade);
-	v_lod_fade = lod_f;
+	// In Godot directional shadow pass, INV_VIEW_MATRIX[2].xyz points TOWARD the sun!
+	vec3 sun_dir_w = normalize(INV_VIEW_MATRIX[2].xyz);
+	v_sun_dir_world = sun_dir_w;
+	v_sun_dir_local = normalize(vec3(dot(sun_dir_w, ux), dot(sun_dir_w, uy), dot(sun_dir_w, uz)));
 
-	if (lod_f <= 0.005) {
-		VERTEX = vec3(0.0);
-		v_p_quad_loc = vec3(0.0);
-		v_p_quad_world = vec3(0.0);
-		v_sun_dir_local = vec3(0.0, 1.0, 0.0);
-		v_sun_dir_world = vec3(0.0, 1.0, 0.0);
-		v_r_world = 1.0;
-	} else {
-		// In Godot directional shadow pass, INV_VIEW_MATRIX[2].xyz points TOWARD the sun!
-		vec3 sun_dir_w = normalize(INV_VIEW_MATRIX[2].xyz);
-		v_sun_dir_world = sun_dir_w;
-		v_sun_dir_local = normalize(vec3(dot(sun_dir_w, ux), dot(sun_dir_w, uy), dot(sun_dir_w, uz)));
+	v_nearest = round(hemi_octa_encode(v_sun_dir_local) * (GRID - 1.0));
+	v_f_dir = hemi_octa_decode(v_nearest / (GRID - 1.0));
+	vec3 f_right;
+	vec3 f_up;
+	compute_frame_basis(v_f_dir, f_right, f_up);
+	v_f_right = f_right;
+	v_f_up = f_up;
 
-		vec3 up_ref = (abs(sun_dir_w.y) > 0.998) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-		vec3 bb_right_w = normalize(cross(up_ref, sun_dir_w));
-		vec3 bb_up_w = normalize(cross(sun_dir_w, bb_right_w));
+	vec3 up_ref = (abs(sun_dir_w.y) > 0.998) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+	vec3 bb_right_w = normalize(cross(up_ref, sun_dir_w));
+	vec3 bb_up_w = normalize(cross(sun_dir_w, bb_right_w));
 
-		float r_world = bounding_radius * sy;
-		v_r_world = r_world;
+	float r_world = bounding_radius * sy;
+	v_r_world = r_world;
 
-		vec3 offset_w = bb_right_w * (VERTEX.x * r_world * 1.04) + bb_up_w * (VERTEX.y * r_world * 1.04);
-		v_p_quad_world = offset_w;
-		v_p_quad_loc = vec3(dot(offset_w, ux), dot(offset_w, uy), dot(offset_w, uz)) / max(r_world, 1e-4);
+	vec3 offset_w = bb_right_w * (VERTEX.x * r_world * 1.04) + bb_up_w * (VERTEX.y * r_world * 1.04);
+	v_p_quad_world = offset_w;
+	v_p_quad_loc = vec3(dot(offset_w, ux), dot(offset_w, uy), dot(offset_w, uz)) / max(r_world, 1e-4);
 
-		vec3 vert_world = center_world + offset_w;
-		vec3 rel_w = vert_world - MODEL_MATRIX[3].xyz;
-		VERTEX = vec3(dot(rel_w, ux) / max(sx, 1e-4), dot(rel_w, uy) / max(sy, 1e-4), dot(rel_w, uz) / max(sz, 1e-4));
-	}
+	vec3 vert_world = center_world + offset_w;
+	vec3 rel_w = vert_world - MODEL_MATRIX[3].xyz;
+	VERTEX = vec3(dot(rel_w, ux) / max(sx, 1e-4), dot(rel_w, uy) / max(sy, 1e-4), dot(rel_w, uz) / max(sz, 1e-4));
 }
 
 void fragment() {
-	if (v_lod_fade <= 0.005) {
-		discard;
-	}
-	if (v_lod_fade < 0.995 && ign_dither(FRAGCOORD.xy) > v_lod_fade) {
-		discard;
-	}
-
-	vec3 sun_loc = normalize(v_sun_dir_local);
-	vec2 oct_uv = hemi_octa_encode(sun_loc);
-	vec2 nearest = round(oct_uv * (GRID - 1.0));
-
-	vec3 f_dir = hemi_octa_decode(nearest / (GRID - 1.0));
-	vec3 f_right;
-	vec3 f_up;
-	compute_frame_basis(f_dir, f_right, f_up);
-
 	// Exact orthographic sun-ray intersection onto the nearest sun-angle octahedral capture plane
-	float denom = max(dot(sun_loc, f_dir), 0.25);
-	float s0 = -dot(v_p_quad_loc, f_dir) / denom;
-	vec3 p0 = v_p_quad_loc + sun_loc * s0;
-	vec2 uv_s = vec2(dot(p0, f_right), -dot(p0, f_up)) * 0.5 + 0.5;
+	float denom = max(dot(v_sun_dir_local, v_f_dir), 0.25);
+	float s0 = -dot(v_p_quad_loc, v_f_dir) / denom;
+	vec3 p0 = v_p_quad_loc + v_sun_dir_local * s0;
+	vec2 uv_s = vec2(dot(p0, v_f_right), -dot(p0, v_f_up)) * 0.5 + 0.5;
 	if (uv_s.x < 0.004 || uv_s.x > 0.996 || uv_s.y < 0.004 || uv_s.y > 0.996) {
 		discard;
 	}
 
-	vec2 atlas_uv = (nearest + clamp(uv_s, vec2(0.006), vec2(0.994))) / GRID;
+	vec2 atlas_uv = (v_nearest + clamp(uv_s, vec2(0.006), vec2(0.994))) / GRID;
 	float alpha_s = textureLod(albedo_alpha_tex, atlas_uv, 0.5).a;
 	if (alpha_s < alpha_cutoff) {
 		discard;

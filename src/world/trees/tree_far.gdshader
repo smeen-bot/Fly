@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 // From PelvisBass' Godot-Experiments, MIT, changed: see CREDITS.md.
-// A tree in the distance: a quad facing the camera that shows it from the three nearest of the baked pictures.
+// A tree: a quad facing the camera that shows it from the three nearest of the baked pictures.
 // Its depth is the quad's, so that hidden trees are rejected before shading.
 
 #include "tree_views.gdshaderinc"
@@ -14,13 +14,9 @@ uniform sampler2D surface_tex : filter_linear_mipmap, repeat_disable;
 
 uniform vec3 bounding_center = vec3(0.0, 4.0, 0.0);
 uniform float bounding_radius = 5.0;
-uniform float alpha_cutoff = 0.4; // this and the 0.12 below make the crowns as wide as the meshes'
+uniform float alpha_cutoff = 0.4; // this and the 0.12 below make the crowns as wide as the modelled trees'
 // Beyond this distance there is no shadow map; the crown is shaded from its baked depth instead.
 uniform float shadow_map_range = 2500.0;
-
-// Metres from the viewer between which the picture takes over from the mesh.
-uniform vec2 fade = vec2(200.0, 260.0);
-uniform vec3 viewer;
 
 // Three views are blended up to here. Beyond, a tree is too small for the jump from one to the next to show.
 const float BLEND_RANGE = 1000.0;
@@ -35,7 +31,6 @@ varying vec3 v_center;
 varying vec3 v_axis_x;
 varying vec3 v_axis_y;
 varying vec3 v_axis_z;
-varying float v_visible;
 // Handed from fragment() to light()
 varying vec2 v_lit_cell;
 varying vec2 v_lit_uv;
@@ -61,14 +56,11 @@ void vertex() {
 	// Perspective makes a sphere look larger than its radius up close
 	v_quad_uv = VERTEX.xy * mix(1.26, 1.02, smoothstep(10.0, 40.0, v_cam_dist));
 
-	v_visible = picture_share(MODEL_MATRIX[3].xyz, viewer, fade);
-	if (v_visible <= 0.005) {
+	vec3 offset = (right * v_quad_uv.x + up * v_quad_uv.y) * v_radius;
+	v_quad_pos = to_tree * offset / v_radius;
+	VERTEX = to_tree * (v_center + offset - MODEL_MATRIX[3].xyz) / scale;
+	if (v_cam_dist < v_radius) { // among its branches, where the picture would smear across the screen
 		VERTEX = vec3(0.0);
-		v_quad_pos = vec3(0.0);
-	} else {
-		vec3 offset = (right * v_quad_uv.x + up * v_quad_uv.y) * v_radius;
-		v_quad_pos = to_tree * offset / v_radius;
-		VERTEX = to_tree * (v_center + offset - MODEL_MATRIX[3].xyz) / scale;
 	}
 	NORMAL = v_view_dir;
 }
@@ -95,7 +87,7 @@ View sample_view(vec2 cell, vec3 ray, vec3 p) {
 	View v;
 	v.uv = clamp(uv, vec2(PAD), vec2(1.0 - PAD));
 	vec2 atlas = (cell + v.uv) / GRID;
-	v.albedo = texture(albedo_alpha_tex, atlas, -1.0); // as crisp as the mesh
+	v.albedo = texture(albedo_alpha_tex, atlas, -1.0); // crisper than usual
 	v.normal_depth = texture(normal_depth_tex, atlas);
 	v.orm = texture(surface_tex, atlas).rgb;
 	if (any(lessThan(uv, vec2(0.004))) || any(greaterThan(uv, vec2(0.996)))) {
@@ -106,10 +98,6 @@ View sample_view(vec2 cell, vec3 ray, vec3 p) {
 }
 
 void fragment() {
-	if (v_visible < 0.995 && ign_dither(FRAGCOORD.xy) >= v_visible) {
-		discard;
-	}
-
 	vec2 grid_pos = hemi_octa_encode(normalize(v_view_dir)) * (GRID - 1.0);
 	vec3 ray = normalize(v_cam_pos - v_quad_pos);
 	// From straight above there is no such plane, so it tilts towards the viewer
@@ -168,7 +156,7 @@ void fragment() {
 	// Shadows are looked up where the bark or leaf really is, not on the flat quad
 	LIGHT_VERTEX = hit_view.xyz;
 
-	v.albedo.rgb = pow(v.albedo.rgb, vec3(1.2)); // the mesh loses some snow with distance, so be as dark
+	v.albedo.rgb = pow(v.albedo.rgb, vec3(1.2)); // a little darker than baked
 	ALBEDO = thermal_view ? cold(v.albedo.rgb) : v.albedo.rgb;
 	AO = v.orm.r;
 	AO_LIGHT_AFFECT = 0.4;

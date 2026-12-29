@@ -1,6 +1,6 @@
 class_name Dogfight
 extends Node3D
-## One sortie in a Norwegian F-16AM over the fjords: the sandbox, against a few MiG-29s, or a mission.
+## One sortie in a Norwegian F-16AM from Sola by Stavanger: the sandbox, against a few MiG-29s, or a mission.
 ## The sandbox also has tanks, IFVs and a supply depot, placed in src/game/ground_targets.tscn.
 ## The pause menu starts another like the last. In the sandbox 0 starts one on the runway and 9 one in the air.
 ## Enemy strength is in src/aircraft/mig29.tres.
@@ -69,7 +69,7 @@ static var briefed := false
 @export var start_speed := 240.0
 ## Enemies start this far ahead, flying the same way, so the player gets the first move.
 @export var enemy_distance := 3000.0
-## The same when starting on the runway. They come in from the west.
+## The same when starting on the runway. They come in from the sea in the west.
 @export var runway_enemy_distance := 25000.0
 
 var player: Aircraft
@@ -101,8 +101,8 @@ func _ready() -> void:
 	_heat.struck.connect(_on_struck)
 	_heat.burst.connect(_explode.bind(AIR_BURST))
 	_heat.blasted.connect(_on_blasted)
-	var start := Transform3D(Basis.IDENTITY, Vector3(0.0, start_height, 9000.0))
-	var enemy_start := start.translated(Vector3.FORWARD * enemy_distance)
+	var start := Transform3D(Basis.looking_at(Vector3.RIGHT), Airbase.middle() + Vector3.UP * start_height) # on the way east
+	var enemy_start := start.translated_local(Vector3.FORWARD * enemy_distance)
 	_mission = _scramble if scrambling else _hold if holding else null
 	var on_runway := from_runway or _mission != null
 	if on_runway:

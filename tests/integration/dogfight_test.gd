@@ -20,7 +20,7 @@ func test_starts_parked_on_the_runway_with_the_enemies_25_km_away() -> void:
 	Dogfight.from_runway = true
 	var sortie: Dogfight = auto_free(load("res://src/game/dogfight.tscn").instantiate())
 	add_child(sortie)
-	assert_float(Airbase.pavement_at(sortie.player.model.position)).is_equal(Airbase.SITE.y)
+	assert_float(Airbase.pavement_at(sortie.player.model.position)).is_equal(Airbase.middle().y)
 	assert_float(sortie.player.model.velocity.length()).is_equal(0.0)
 	assert_int(sortie.get_node("Airbase").get_child_count()).is_greater(5) # the base can be seen, not only rolled on
 	for enemy in sortie.enemies:
@@ -32,8 +32,9 @@ func test_starts_in_the_air_with_the_enemies_3_km_ahead() -> void:
 	Dogfight.from_runway = false
 	var sortie: Dogfight = auto_free(load("res://src/game/dogfight.tscn").instantiate())
 	add_child(sortie)
-	assert_vector(sortie.player.model.position).is_equal(Vector3(0.0, 2500.0, 9000.0))
-	assert_vector(sortie.enemies[0].model.position).is_equal(Vector3(-400.0, 2500.0, 6000.0))
+	assert_vector(sortie.player.model.position).is_equal(Airbase.middle() + Vector3.UP * 2500.0)
+	assert_float((-sortie.player.model.basis.z).dot(Vector3.RIGHT)).is_greater(0.99) # inland
+	assert_vector(sortie.enemies[0].model.position).is_equal(sortie.player.model.position + Vector3(3000.0, 0.0, -400.0))
 
 
 func test_enemies_shoot_down_a_player_who_never_evades_without_crashing() -> void:

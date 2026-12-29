@@ -47,14 +47,30 @@ func test_starts_on_the_runway_with_the_ground_attack_loadout_and_only_the_first
 	assert_int(_sortie.get_node("HeatField").ground_targets.size()).is_equal(21) # with the NASAMS, and none of the sandbox's
 
 
-func test_column_drives_up_the_valley_on_the_ground_and_stops_short_of_the_line() -> void:
+func test_column_drives_up_the_coast_road_on_the_ground_and_stops_short_of_the_line() -> void:
 	_run(60.0)
-	assert_float(_mission.closest()).is_between(2350.0, 2650.0)
+	assert_float(_mission.closest()).is_between(2050.0, 2250.0)
 	for hostile in _mission.hostiles:
 		assert_float(hostile.position.y).is_equal_approx(
 				(_sortie.get_node("Terrain") as Terrain).height_at(hostile.position.x, hostile.position.z), 0.01)
 	_run(345.0)
 	assert_float(_mission.closest()).is_equal_approx(_mission.stop_short, 20.0)
+
+
+func test_the_way_is_dry_and_gentle_and_never_turns_a_vehicle_back() -> void:
+	var terrain: Terrain = _sortie.get_node("Terrain")
+	for aside: float in [-33.0, 0.0, 33.0]: # the outermost lanes and the road itself
+		var way := CoastRoad.lane(0.0, CoastRoad.length(), aside)
+		for i in way.size() - 1:
+			var ahead := way[i].direction_to(way[i + 1])
+			assert_float(ahead.dot(CoastRoad.ROUTE[i].direction_to(CoastRoad.ROUTE[i + 1]))).is_equal_approx(1.0, 0.001)
+			for gone in range(0, int(way[i].distance_to(way[i + 1])), 10):
+				var at := way[i] + ahead * gone
+				var height := terrain.height_at(at.x, at.y)
+				assert_float(height).is_greater(2.0)
+				var ground := terrain._land.ground.get_pixelv(Vector2i((at + Vector2.ONE * Terrain.HALF_SIZE) / Terrain.SPACING + Vector2.ONE * (Terrain.FINER / 2 + 0.5)))
+				assert_float(ground.b - ground.r).is_less(0.04) # blue is a pond
+				assert_float(absf(terrain.height_at(at.x + ahead.x * 10.0, at.y + ahead.y * 10.0) - height)).is_less(2.0)
 
 
 func test_later_waves_bring_a_fighter_each() -> void:
@@ -75,7 +91,7 @@ func test_line_falls_without_help_but_not_before_the_player_can_act() -> void:
 	assert_int(_mission.outcome).is_equal(HoldTheLine.Outcome.NONE)
 	_run(600.0)
 	assert_int(_mission.outcome).is_equal(HoldTheLine.Outcome.LOST)
-	assert_str(_mission.report()).contains("through the valley").contains("Our vehicles left  0 of 8")
+	assert_str(_mission.report()).contains("road to Sola is open").contains("Our vehicles left  0 of 8")
 
 
 func test_won_only_when_every_wave_is_destroyed() -> void:

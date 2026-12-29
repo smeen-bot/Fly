@@ -1,6 +1,6 @@
 shader_type spatial;
-// The airbase's pavement: paved asphalt lanes, concrete slabs on the apron, rubber where jets touch down, worn paint and
-// snow blown in from the edges. Everything is placed by the metres of Airbase's own frame, so paint lies on the same
+// The airbase's pavement: paved asphalt lanes, concrete slabs on the apron, rubber where jets touch down, and worn
+// paint. Everything is placed by the metres of Airbase's own frame, so paint lies on the same
 // surface that shows through where it has worn off. COLOR is the paint, and its alpha is 1 on paint and 0 on bare ground.
 
 const int PIECES = 6;
@@ -13,7 +13,6 @@ uniform sampler2D concrete_normal : hint_normal, filter_linear_mipmap_anisotropi
 uniform sampler2D concrete_roughness : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 asphalt_tint : source_color;
 uniform vec3 concrete_tint : source_color;
-uniform vec3 snow_tint : source_color;
 // Lowest x and z, then highest x and z, of each piece in Airbase.PAVED. The runway is first and the apron third.
 uniform vec4 pieces[PIECES];
 // How far from the middle of the runway most jets touch down.
@@ -48,31 +47,6 @@ float cloudy(vec2 p) {
 
 bool within(vec2 p, vec4 box) {
 	return all(greaterThanEqual(p, box.xy)) && all(lessThanEqual(p, box.zw));
-}
-
-bool paved(vec2 p) {
-	for (int i = 0; i < PIECES; i++) {
-		if (within(p, pieces[i])) {
-			return true;
-		}
-	}
-	return false;
-}
-
-// Metres to the snow beside the pavement, up to 5. Where two pieces touch there is none.
-float to_edge(vec2 p) {
-	float nearest = 5.0;
-	for (int i = 0; i < PIECES; i++) {
-		if (!within(p, pieces[i] + vec4(-0.05, -0.05, 0.05, 0.05))) { // rounding puts some pixels just outside
-			continue;
-		}
-		vec4 away = vec4(p - pieces[i].xy, pieces[i].zw - p);
-		if (away.x < nearest && !paved(p - vec2(away.x + 0.1, 0.0))) { nearest = away.x; }
-		if (away.y < nearest && !paved(p - vec2(0.0, away.y + 0.1))) { nearest = away.y; }
-		if (away.z < nearest && !paved(p + vec2(away.z + 0.1, 0.0))) { nearest = away.z; }
-		if (away.w < nearest && !paved(p + vec2(0.0, away.w + 0.1))) { nearest = away.w; }
-	}
-	return nearest;
 }
 
 // 1 on a line this many metres wide between cells. Fades instead of flickering once thinner than a pixel.
@@ -140,17 +114,10 @@ void fragment() {
 		ground = mix(ground, mix(paint, vec3(0.02), rubber * 0.75), 1.0 - worn * 0.75);
 	}
 
-	// Drifts from the edges, and thin veils that the wind drags across.
-	float drift = cloudy(place * vec2(0.45, 0.13)) * 1.7 + noise(place * 2.3) * 0.4 - 0.35;
-	float snow = 1.0 - smoothstep(0.0, 0.55, to_edge(place) - drift + 0.3);
-	float veil = smoothstep(0.56, 0.86, cloudy(mat2(vec2(0.9, 0.44), vec2(-0.44, 0.9)) * place * vec2(0.035, 0.012) + 3.0));
-	snow = max(snow, veil * 0.4 * smoothstep(0.25, 0.8, cloudy(place * vec2(1.3, 0.4))));
-	snow *= 1.0 - rubber * 0.7;
-
-	ALBEDO = mix(ground, snow_tint, snow);
-	ROUGHNESS = clamp(mix(rough, 0.95, snow), 0.35, 1.0);
-	SPECULAR = mix(0.4, 0.2, snow);
-	vec2 slope = (bump.xy * 2.0 - 1.0) * (1.0 - snow) * (1.0 - 0.6 * rubber);
+	ALBEDO = ground;
+	ROUGHNESS = clamp(rough, 0.35, 1.0);
+	SPECULAR = 0.4;
+	vec2 slope = (bump.xy * 2.0 - 1.0) * (1.0 - 0.6 * rubber);
 	// The texture's green points up the picture, which is -z here.
 	vec3 facing = normalize(vec3(slope.x, 1.0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(facing, 0.0)).xyz);

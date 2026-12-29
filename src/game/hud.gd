@@ -3,7 +3,7 @@ extends Control
 ## Flight instruments, aim marks and enemy markers. In the cockpit it leaves out what the jet's own displays show there.
 
 const INK := Color("#e8f3e4")
-## The aim marks: yellow, because white is lost against the snow.
+## The aim marks: yellow, because white is lost against clouds and houses.
 const RETICLE := Color("#FFD100")
 const WARNING := Color("#ff6b4a")
 const ENEMY := Color("#ff8a65")
@@ -132,7 +132,7 @@ func _draw_enemy(plane: Aircraft, enemy: Aircraft) -> void:
 
 ## Shows the way home from afar.
 func _draw_base(plane: Aircraft) -> void:
-	var base := Airbase.SITE
+	var base := Airbase.middle()
 	var gap := base.distance_to(plane.model.position)
 	if gap < BASE_IN_SIGHT:
 		return

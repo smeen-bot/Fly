@@ -1,6 +1,5 @@
 // From PelvisBass' Godot-Experiments, MIT, changed: see CREDITS.md.
-// What the tree shaders share: which of the baked pictures shows a side of the tree, the change from mesh to picture,
-// and the light. The baker (tools/models/tree_baker.gd) has the first two functions too; change both together.
+// What the tree shaders share: which of the baked pictures shows a side of the tree, and the light. The baker (tools/models/tree_baker.gd) has the first two functions too; change both together.
 
 const float GRID = 12.0; // TreePicture.GRID
 const float EXT_MIN_ELEV = -0.18; // -10.3 deg below horizon for ground-level upward views
@@ -58,21 +57,6 @@ void compute_octa_barycentric(
 		w1 = frac.y - frac.x;
 		w2 = frac.x;
 	}
-}
-
-float ign_dither(vec2 frag_coord) {
-	return fract(52.9829189 * fract(dot(frag_coord, vec2(0.06711056, 0.00583715))));
-}
-
-// The picture appears in the first half of the fade and the mesh goes in the second, so that one of them is always whole.
-// Were both half there, a tree would thin out wherever their outlines differ.
-float picture_share(vec3 foot, vec3 viewer, vec2 fade) {
-	return smoothstep(fade.x, mix(fade.x, fade.y, 0.5), distance(foot, viewer));
-}
-
-// The share of the mesh that is gone.
-float mesh_gone(vec3 foot, vec3 viewer, vec2 fade) {
-	return smoothstep(mix(fade.x, fade.y, 0.5), fade.y, distance(foot, viewer));
 }
 
 const vec3 THROUGH_COLOR = vec3(0.6, 0.71, 0.89); // pale, or it would tint the snow on the twigs

@@ -115,7 +115,6 @@ latitude = 68.0
 declination = -2.0
 sun_light = NodePath("../Sun")
 world_environment = NodePath("../Environment")
-clouds_enabled = false
 manage_environment = false
 sun_illuminance = 12.5
 mie_scale = 1.5

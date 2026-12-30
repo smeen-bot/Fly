@@ -18,9 +18,8 @@ const REGION := 1024
 const DRAWN := REGION * 4
 const TEXTURE_SIZE := 512
 const SHORE := Color("#8a8d92")
-const CLOUDS := 90
 const LAND := "res://assets/maps/stavanger.res"
-## Makes the clouds and the trees come out the same every time.
+## Makes the trees come out the same every time.
 const SEED := 7
 
 ## The heights of all points. The first one is half a cell (FINER / 2 points) outside the map.
@@ -34,7 +33,6 @@ func _ready() -> void:
 	_add_sea()
 	_add_trees()
 	_add_city()
-	_add_clouds()
 
 
 ## Reads the heights, and levels the ground around the runways. Only needed directly when there is no tree, as in tests.
@@ -191,39 +189,3 @@ func _add_city() -> void:
 	city.name = "City"
 	add_child(city)
 	city.raise(self, _land.buildings)
-
-
-## Clouds give a sense of speed at height, where the ground hardly seems to move.
-func _add_clouds() -> void:
-	var puff := SphereMesh.new()
-	puff.radial_segments = 16
-	puff.rings = 8
-	var random := RandomNumberGenerator.new()
-	random.seed = SEED
-	var spots: Array[Transform3D] = []
-	for i in CLOUDS:
-		var centre := Vector3(random.randf_range(-HALF_SIZE, HALF_SIZE), random.randf_range(3000.0, 4200.0),
-				random.randf_range(-HALF_SIZE, HALF_SIZE))
-		for j in 7:
-			var size := random.randf_range(150.0, 380.0)
-			var offset := Vector3(random.randf_range(-350.0, 350.0), random.randf_range(-20.0, 40.0), random.randf_range(-200.0, 200.0))
-			spots.append(Transform3D(Basis.from_scale(Vector3(size, size * 0.45, size)), centre + offset))
-	var clouds := _scatter(puff, Color("#f4f7fa"), spots)
-	clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _scatter(mesh: Mesh, colour: Color, spots: Array[Transform3D]) -> MultiMeshInstance3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = colour
-	material.roughness = 1.0
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = mesh
-	many.instance_count = spots.size()
-	for i in spots.size():
-		many.set_instance_transform(i, spots[i])
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = many
-	node.material_override = material
-	add_child(node)
-	return node

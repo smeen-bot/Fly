@@ -187,7 +187,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 - Forest (`src/world/trees/forest.gd`): spruce, pine and birch where satellites saw woods, up to 600 m. None on
   the air base or on the enemy's way in Hold the Line. Trees are scenery: nothing hits them. All of
   them are flat pictures that face the camera, at every distance, made by `tools/models/trees.gd`. One closer than its own size is not drawn.
-- Water and sky: wind-driven waves in the fjords and a daylight sky that lights the scene (`Terrain/Sea` and `Sky` in
+- Water and sky: wind-driven waves in the fjords and a daylight sky with clouds, painted on it, that lights the scene (`Terrain/Sea` and `Sky` in
   `src/game/dogfight.tscn`), drawn by the Tidewater add-on (`addons/tidewater`, MIT, commit fde756a).
 - Picture (`Environment` in `src/game/dogfight.tscn`): ACES tonemapping, soft shadows in corners (SSAO), and a glow that only things brighter
   than 1.1 get: flames, tracers, flares, the sun and its glitter on the water, not paint or snow. So the colours of flames are above 1.

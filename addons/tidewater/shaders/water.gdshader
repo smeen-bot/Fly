@@ -20,6 +20,8 @@ render_mode cull_disabled, depth_draw_always, ambient_light_disabled, world_vert
 group_uniforms surface;
 uniform vec4 cdlod_morph[16];
 uniform vec3 lod_camera_position;
+// how far the world was moved: waves, gusts and foam are drawn as if it had not been
+uniform vec2 world_shift = vec2(0.0);
 uniform float amplitude = 1.0;
 uniform float slope_scale = 1.0;
 group_uniforms;
@@ -261,7 +263,7 @@ void vertex() {
 		// band-limit to the mesh spacing to avoid aliasing / swimming
 		float level = max(log2(spacing / texel) + 0.7, 0.0);
 		float att = cascade_attenuation(c, depth);
-		vec3 uvw = vec3(world_xz / tw_ocean_cascades[c], float(c));
+		vec3 uvw = vec3((world_xz - world_shift) / tw_ocean_cascades[c], float(c));
 		vec4 s = textureLod(tw_ocean_displacement, uvw, level);
 		disp += s.xyz * att;
 		float fv = s.w;
@@ -283,7 +285,7 @@ void vertex() {
 
 	VERTEX = vec3(world_xz.x + disp.x, y, world_xz.y + disp.z);
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	v_lag_xz = world_xz;
+	v_lag_xz = world_xz - world_shift;
 	v_wave_h = disp.y;
 	v_sea_depth = depth;
 	v_foam = foam;

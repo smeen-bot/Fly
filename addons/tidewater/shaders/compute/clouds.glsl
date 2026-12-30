@@ -30,9 +30,9 @@ shadow = "#define KERNEL_SHADOW";
 const float PI = 3.14159265358979;
 const float EARTH_R = 6360000.0;
 const float TILE = 32768.0; // m, period of the weather map
-const float SHAPE_SIZE = 2400.0; // m, period of the shape noise
-const float DETAIL_SIZE = 1000.0; // m, period of the erosion noise
-const float SHEAR = 0.12; // downwind lean of the clouds per metre of height
+const float SHAPE_SIZE = 5200.0; // m, period of the noise for the large billows (650 m and smaller)
+const float DETAIL_SIZE = 1300.0; // m, period of the noise for the small billows (160 m and smaller)
+const float SHEAR = 0.25; // downwind lean of the clouds per metre of height
 const float MS_GAIN = 2.6; // energy of the multiply scattered sunlight
 
 // ------------------------------------------------------------------ hashes and tiling noise
@@ -75,7 +75,7 @@ float perlin3(vec3 p, int per) {
 }
 
 // 1 - F1 cellular noise, periodic with integer period `per`
-float worley3(vec3 p, int per) {
+float worley3(vec3 p, ivec3 per) {
 	ivec3 i0 = ivec3(floor(p));
 	vec3 f = fract(p);
 	float d = 1e9;
@@ -90,6 +90,10 @@ float worley3(vec3 p, int per) {
 		}
 	}
 	return 1.0 - clamp(sqrt(d), 0.0, 1.0);
+}
+
+float worley3(vec3 p, int per) {
+	return worley3(p, ivec3(per));
 }
 
 float worley_fbm(vec3 p, int per) {
@@ -153,12 +157,14 @@ float perlin_fbm2(vec2 p, int per, int octaves) {
 void main() {
 	ivec2 id = ivec2(gl_GlobalInvocationID.xy);
 	vec2 p = (vec2(id) + 0.5) / 512.0;
-	// coverage: clusters of cells (trade-wind cumulus fields) over a broad modulation
+	// coverage: long banks of merged cells, stretched along x, with bent outlines
+	vec2 q = p + vec2(perlin_fbm2(p * 6.0, 6, 3), perlin_fbm2(p.yx * 6.0, 6, 3)) * 0.05;
 	float broad = perlin_fbm2(p * 4.0, 4, 3) * 0.5 + 0.5;
-	float cells = worley3(vec3(p * 24.0, 0.5), 24) * 0.65 + worley3(vec3(p * 48.0, 0.25), 48) * 0.35;
-	float cov = sat(cells * 0.75 + broad * 0.55 - 0.15);
+	float banks = worley3(vec3(q * vec2(5.0, 10.0), 0.5), ivec3(5, 10, 1));
+	float cells = worley3(vec3(q * vec2(12.0, 20.0), 0.25), ivec3(12, 20, 1));
+	float cov = sat(banks * 0.6 + cells * 0.35 + broad * 0.5 - 0.3);
 	// cloud tops: some towers among flatter cumulus
-	float height = sat(perlin_fbm2(p * 8.0, 8, 3) * 0.9 + 0.55);
+	float height = sat(perlin_fbm2(p * 10.0, 10, 3) * 1.1 + 0.5);
 	// cirrus: streaks stretched along x (the upper wind), patchy coverage
 	float streak = perlin_fbm2(vec2(p.x * 4.0, p.y * 64.0), 4, 4) * 0.5 + 0.5;
 	float patchy = sat(perlin_fbm2(p * 3.0, 3, 3) * 1.4 + 0.5);
@@ -192,51 +198,41 @@ float altitude(vec3 p) {
 }
 
 // Positions are relative to the camera horizontally (rel.xz + camera.xz = world xz).
-// Nubis style: the shape noise, shaped by the height profile, is cut by the local coverage, so
-// thin coverage keeps only the puffy peaks and dense coverage merges them into fields.
-// x: density without erosion, y: height fraction in the layer
-vec2 cloud_base(vec3 rel, float alt) {
-	float bottom = params.layer.x;
-	float top = params.layer.y;
-	float hf = (alt - bottom) / (top - bottom);
+// The weather map gives each cloud a flat base and a dome; billows (Worley noise) push the surface of
+// the dome in and out, which makes the cauliflower tops.
+// Returns the depth below the surface as a fraction of the layer, negative outside.
+float cloud_base(vec3 rel, float alt) {
+	float hf = (alt - params.layer.x) / (params.layer.y - params.layer.x);
 	if (hf < 0.0 || hf > 1.0) {
-		return vec2(0.0, hf);
+		return -1.0;
 	}
 	// lean downwind with height
-	vec2 xz = rel.xz + params.camera.xz + params.offset.xy - params.wind.xy * (alt - bottom) * SHEAR;
-	vec4 w = textureLod(weather_tex, xz / TILE, 0.0);
-	float coverage = params.layer.z;
-	float thr = 1.0 - coverage * 1.3;
-	float local_cov = smoothstep(thr, thr + 0.55, w.r);
-	if (local_cov <= 0.001) {
-		return vec2(0.0, hf);
+	vec2 xz = rel.xz + params.camera.xz + params.offset.xy - params.wind.xy * hf * (params.layer.y - params.layer.x) * SHEAR;
+	vec2 w = textureLod(weather_tex, xz / TILE, 0.0).rg;
+	float thr = 1.0 - params.layer.z * 1.3;
+	float dome = pow(sat((w.r - thr) / 0.6), 0.65) * mix(0.35, 0.95, w.g);
+	if (dome <= 0.0 || dome < hf - 0.25) {
+		return -1.0;
 	}
-	// flat bases, rounded tops: towers where the weather map says so and where the field is dense
-	float column_top = mix(0.25, 1.0, w.g) * mix(0.55, 1.0, local_cov);
-	float rise = sat(hf / 0.08);
-	float fall = sat((column_top - hf) / max(column_top * 0.75, 1e-3));
-	float profile = rise * sqrt(fall);
-	if (profile <= 0.0) {
-		return vec2(0.0, hf);
-	}
-	float shape = textureLod(noise_tex, vec3(xz.x, alt * 1.6, xz.y) / SHAPE_SIZE, 0.0).r;
-	float d = sat(remap(shape * profile, 1.0 - local_cov, 1.0, 0.0, 1.0)) * local_cov;
-	return vec2(d, hf);
+	float billow = textureLod(noise_tex, vec3(xz.x, alt, xz.y) / SHAPE_SIZE, 0.0).g;
+	// less relief at the base, which stays flat, and at the thin rim
+	float relief = 0.6 * sat(hf * 5.0 + 0.3) * sat(dome * 3.0);
+	return min(dome - hf + (billow - 0.55) * relief, hf * 2.0 + (billow - 0.6) * 0.3);
 }
 
-// detail: 0 (far away, no erosion) .. 1 (full erosion)
+float density(float depth) {
+	return sat(depth * 12.0);
+}
+
+// detail: 0 (far away, no small billows) .. 1
 float cloud_density(vec3 rel, float alt, float detail) {
-	vec2 b = cloud_base(rel, alt);
-	float d = b.x;
-	if (d <= 0.0 || detail <= 0.0) {
-		return d;
+	float depth = cloud_base(rel, alt);
+	if (depth <= -0.08 || depth > 0.16 || detail <= 0.0) {
+		return density(depth);
 	}
 	vec2 xz = rel.xz + params.camera.xz + params.offset.xy * 1.15; // detail drifts slightly faster: boiling edges
-	vec3 dn = textureLod(noise_tex, vec3(xz.x, alt, xz.y) / DETAIL_SIZE, 0.0).gba;
-	float erosion = dot(dn, vec3(0.625, 0.25, 0.125));
-	// wispy undersides, cauliflower tops
-	erosion = mix(1.0 - erosion, erosion, sat(b.y * 6.0));
-	return sat(remap(d, erosion * 0.3 * detail, 1.0, 0.0, 1.0));
+	vec2 dn = textureLod(noise_tex, vec3(xz.x, alt, xz.y) / DETAIL_SIZE, 0.0).ga;
+	return density(depth + (dot(dn, vec2(0.75, 0.25)) - 0.55) * 0.16 * detail);
 }
 
 // optical depth from rel toward the key light (6 growing steps, no erosion)
@@ -248,7 +244,7 @@ float light_optical_depth(vec3 rel) {
 	for (int i = 0; i < 6; i++) {
 		t += step_len;
 		vec3 p = rel + l * (t - step_len * 0.5);
-		od += cloud_base(p, altitude(p)).x * step_len;
+		od += density(cloud_base(p, altitude(p))) * step_len;
 		step_len *= 1.8;
 	}
 	return od * params.layer.w;
@@ -322,17 +318,23 @@ void main() {
 	float hit_w = 0.0;
 
 	if (t1 > t0 && t0 >= 0.0 && params.layer.z > 0.0) {
-		const int STEPS = 72;
-		float dt = (t1 - t0) / float(STEPS);
+		const int STEPS = 160;
 		// jittered start, accumulated over frames (smooth slices without grain)
 		float jitter = fract(ign(vec2(px)) + params.wind.z * 0.61803398);
+		float start = t0;
 		for (int i = 0; i < STEPS; i++) {
-			float t = t0 + (float(i) + jitter) * dt;
+			// steps grow with the distance, as the size of a texel does
+			float dt = max(45.0, start * 0.013);
+			float t = start + jitter * dt;
+			start += dt;
+			if (t > t1) {
+				break;
+			}
 			vec3 p = rd * t; // relative to the camera (xz), height above the sea via altitude()
 			p.y += cam_alt;
 			float alt = altitude(p);
-			// erosion detail fades with distance (the panorama texels grow): no grain far away
-			float d = cloud_density(p, alt, 1.0 - smoothstep(2500.0, 9000.0, t));
+			// small billows fade with distance (the panorama texels grow): no grain far away
+			float d = cloud_density(p, alt, 1.0 - smoothstep(8000.0, 26000.0, t));
 			if (d <= 0.001) {
 				continue;
 			}

@@ -1,8 +1,9 @@
 class_name Menu
 extends Node3D
-## The main menu: the game opens here. Chooses between the sandbox and the missions, and what the jet carries.
+## The main menu: the game opens here. Chooses between the sandbox, the missions and the Fortun valley, what the jet carries, and whether the valley has enemies.
 
 const SORTIE := "res://src/game/dogfight.tscn"
+const VALLEY := "res://src/game/fortun_valley.tscn"
 const SHOWPIECE := preload("res://src/aircraft/f16am.tscn")
 
 
@@ -15,6 +16,9 @@ func _ready() -> void:
 	%Sandbox.pressed.connect(_fly.bind(false, false))
 	%Scramble.pressed.connect(_fly.bind(true, false))
 	%HoldTheLine.pressed.connect(_fly.bind(false, true))
+	%Valley.pressed.connect(_load.bind(VALLEY))
+	%ValleyEnemies.pressed.connect(_switch_valley_enemies)
+	_name_valley_enemies()
 	%Loadout.pressed.connect(_change_loadout)
 	%Quit.pressed.connect(get_tree().quit)
 	%Sandbox.grab_focus()
@@ -24,11 +28,24 @@ func _fly(scrambling: bool, holding: bool) -> void:
 	Dogfight.scrambling = scrambling
 	Dogfight.holding = holding
 	Dogfight.briefed = false
+	_load(SORTIE)
+
+
+func _load(scene: String) -> void:
 	%Choices.hide()
 	%Loading.show()
 	# Building the terrain blocks for a moment, so let the word be drawn first.
 	await RenderingServer.frame_post_draw
-	get_tree().change_scene_to_file(SORTIE)
+	get_tree().change_scene_to_file(scene)
+
+
+func _switch_valley_enemies() -> void:
+	FortunValley.with_enemies = not FortunValley.with_enemies
+	_name_valley_enemies()
+
+
+func _name_valley_enemies() -> void:
+	%ValleyEnemies.text = "Fortun valley enemies: %s" % ("on" if FortunValley.with_enemies else "off")
 
 
 func _change_loadout() -> void:

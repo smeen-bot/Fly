@@ -1,0 +1,109 @@
+class_name Sortie
+extends Node3D
+## What every mode shares: the pause menu, and panels that freeze the sortie. The scene has Screen/Hud and Screen/Panel.
+## The root node processes always, to unpause, so whatever has to freeze is pausable.
+
+const MENU := "res://src/game/menu.tscn"
+## What every key does, for the pause menu, one Dictionary per column. The keys themselves are in the Input Map.
+const CONTROLS: Array[Dictionary] = [
+	{
+		"Mouse": "Aim",
+		"Right button": "Zoom",
+		"Left Alt + V": "Cockpit view on / off",
+		"C": "Look around",
+		"Shift / Ctrl": "Throttle up / down",
+		"Ctrl at zero throttle": "Brakes",
+		"W / S": "Nose down / up",
+		"A / D": "Roll left / right",
+		"Q / E": "Yaw left / right",
+		"F": "Flaps",
+		"Left Alt + F": "Air brakes open / close",
+		"G": "Landing gear",
+		"Left Alt + G": "Drag chute open / cut (on the ground)",
+		"X": "Flares and chaff",
+		"0 / 9": "Runway / air start (not in missions)",
+		"Esc": "Pause",
+	},
+	{
+		"Left button": "Guns",
+		"Space": "Launch the lit munition (missiles lock first)",
+		"Left Alt + 2": "Next munition",
+		"Left Alt + Q": "AIM-9M seeker on / off",
+		"Left Alt + E": "Ground target lock on / off",
+		"V": "Targeting pod view on / off",
+		"Middle button": "Place point of interest",
+		"Left Alt + Middle button": "Remove point of interest",
+		"Z": "Radar: lock / unlock target",
+		"2": "Radar: next target",
+		"Left Alt + R": "Radar on / off",
+		"1": "Radar: search / track while scan (TWS)",
+		"3": "Radar: close combat (ACM), helmet lock",
+		"4": "Radar: next scan zone",
+		"Left Alt + 4": "Radar: next range scale",
+		"Arrow keys": "Radar: turn the scan",
+		"Up + Down arrow": "Radar: centre the scan",
+	},
+]
+
+## The player paused, rather than a briefing or the end of a mission.
+var _on_break := false
+
+@onready var _hud: Hud = $Screen/Hud
+@onready var _panel: MessagePanel = $Screen/Panel
+
+
+func _capture_mouse() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not get_tree().paused:
+		_set_paused(true)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and (_on_break or not get_tree().paused):
+		_set_paused(not _on_break)
+
+
+## Starts another sortie like the last.
+func _restart_last() -> void:
+	pass
+
+
+## The pause menu's buttons.
+func _pause_choices() -> Dictionary[String, Callable]:
+	return {"Fly on": _set_paused.bind(false), "Restart mission": _restart_last, "Controls": _show_controls, "Main menu": _to_menu}
+
+
+func _set_paused(paused: bool) -> void:
+	_on_break = paused
+	if paused:
+		_stop_for("Paused", "", _pause_choices())
+	else:
+		_fly_on()
+
+
+func _show_controls() -> void:
+	_panel.open("Controls", "", {"Back": _set_paused.bind(true)}, CONTROLS)
+
+
+## Freezes the sortie behind a panel.
+func _stop_for(title: String, text: String, choices: Dictionary[String, Callable]) -> void:
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_hud.hide()
+	_panel.open(title, text, choices)
+
+
+func _fly_on() -> void:
+	_panel.hide()
+	_hud.show()
+	get_tree().paused = false
+	_capture_mouse()
+
+
+func _to_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MENU)

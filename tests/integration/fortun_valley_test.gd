@@ -19,7 +19,9 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	get_tree().paused = false
 	FortunValley.from_strip = false
+	FortunValley.with_enemies = true
 
 
 func _first_post(row: int) -> FortunValley.Post:
@@ -234,3 +236,42 @@ func test_every_weapon_can_be_chosen_and_asked_whether_it_may_fire() -> void:
 func test_gun_kills_what_is_there() -> void:
 	for post in _game.posts:
 		assert_bool(post.vehicle.gun_proof).is_false()
+
+func test_esc_opens_the_pause_menu_and_flies_on() -> void:
+	var event := InputEventAction.new()
+	event.action = "pause"
+	event.pressed = true
+	_game._unhandled_input(event)
+	assert_bool(get_tree().paused).is_true()
+	var choices := _game._panel._box.find_children("*", "Button", true, false).map(func(button: Button) -> String: return button.text)
+	assert_array(choices).is_equal(["Fly on", "Restart mission", "Controls", "Main menu", "Turn enemies off"])
+	_game._unhandled_input(event)
+	assert_bool(get_tree().paused).is_false()
+	assert_bool(_game._panel.visible).is_false()
+
+
+func test_nothing_moves_while_paused() -> void:
+	get_tree().paused = true
+	assert_bool(_game.can_process()).is_true() # or Esc could not unpause
+	assert_bool(_game.player.can_process()).is_false()
+	for post in _game.posts:
+		assert_bool(post.vehicle.can_process()).is_false()
+	var there := _past_end(0, true)
+	_game.player.model.position = there
+	_game._physics_process(STEP)
+	assert_vector(_game.player.model.position).is_equal(there)
+	assert_int(_game.jumps).is_equal(0)
+
+
+func test_without_enemies_the_valley_is_empty_and_still_loops() -> void:
+	FortunValley.with_enemies = false
+	var empty: FortunValley = auto_free(load("res://src/game/fortun_valley.tscn").instantiate())
+	add_child(empty)
+	empty.set_physics_process(false)
+	empty.player.set_physics_process(false)
+	assert_array(empty.posts).is_empty()
+	assert_array(empty._heat.ground_targets).is_empty()
+	empty.player.model.position = _past_end(0, true)
+	empty._physics_process(1.0)
+	assert_int(empty.jumps).is_equal(1)
+	assert_bool(empty._pause_choices().has("Turn enemies on")).is_true()

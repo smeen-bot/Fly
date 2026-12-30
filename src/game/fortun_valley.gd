@@ -1,9 +1,9 @@
 class_name FortunValley
-extends Node3D
+extends Sortie
 ## Ground attack through the looping valley from Skjolden to Fortun (FortunLand). Light vehicles and Tunguskas stand and drive along
 ## the road, and a highway strip in the first row refuels and rearms the jet while its engine runs.
 ## A jump moves the player and everything around the player by whole rows, so that nothing seems to happen.
-## Described in design/gdd/game-concept.md. 0 starts again on the strip, 9 in the air, F3 shows the row and Esc quits.
+## Described in design/gdd/game-concept.md. 0 starts again on the strip, 9 in the air, and F3 shows the row.
 
 const PLAYER := preload("res://src/aircraft/f16am.tscn")
 const LOADOUT := preload("res://src/aircraft/f16am_ground_attack.tscn")
@@ -40,7 +40,9 @@ const RIPPLES := 16
 @export var fuel_rate := 60.0
 @export var job_time := 3.0
 
+## Static, both, so that they survive reloading the scene.
 static var from_strip := false
+static var with_enemies := true
 
 var player: Aircraft
 var jumps := 0
@@ -57,7 +59,6 @@ var _done := ""
 @onready var land: FortunLand = $Terrain
 @onready var _pilot: PlayerPilot = $PlayerPilot
 @onready var _heat: HeatField = $HeatField
-@onready var _hud: FortunHud = $Screen/Hud
 
 
 ## A place for one enemy vehicle, who is there now, and where it goes.
@@ -86,19 +87,20 @@ func _ready() -> void:
 	_heat.burst.connect(_explode.bind(AIR_BURST))
 	_heat.blasted.connect(_on_blasted)
 	_add_player()
-	for row in FortunLand.ROWS:
-		_add_posts(row)
+	if with_enemies:
+		for row in FortunLand.ROWS:
+			_add_posts(row)
 	for post in posts:
 		_man(post)
 	var waves: TidewaterWaveSpectrum = $Terrain/Sea.spectrum.duplicate()
 	waves.cascade_sizes = PackedFloat32Array(WAVES)
 	$Terrain/Sea.spectrum = waves
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_capture_mouse()
 
 
 func _add_player() -> void:
 	player = PLAYER.instantiate()
+	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player.fit(LOADOUT)
 	player.terrain = land
 	player.bullets = $Bullets
@@ -186,6 +188,7 @@ func _man(post: Post) -> void:
 	var by := FortunLand.to_nearest(Vector3(post.place.x, 0.0, post.place.y), player.model.position)
 	var vehicle: GroundTarget = post.scene.instantiate()
 	vehicle.transform = Transform3D(Basis.looking_at(Vector3(post.facing.x, 0.0, post.facing.y)), Vector3(post.place.x, 0.0, post.place.y) + by)
+	vehicle.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(vehicle)
 	vehicle.settle(land)
 	vehicle.reset_physics_interpolation()
@@ -206,6 +209,8 @@ func _man(post: Post) -> void:
 
 ## Runs before everything else's own step, which then carries on from the new place.
 func _physics_process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	var by := FortunLand.jump_from(player.model.position)
 	if player.alive and by != Vector3.ZERO:
 		_jump(by)
@@ -278,20 +283,19 @@ func _serve(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	$SkyEye.global_position = _pilot.global_position - shift
-	_hud.strip = land.strip().middle + FortunLand.to_nearest(land.strip().middle, player.model.position)
-	$Strip.position = _hud.strip
+	(_hud as FortunHud).strip = land.strip().middle + FortunLand.to_nearest(land.strip().middle, player.model.position)
+	$Strip.position = (_hud as FortunHud).strip
 	$Screen/Debug.text = "Row %d    Jumps %d" % [_row + 1, jumps]
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	super(event)
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
 		$Screen/Debug.visible = not $Screen/Debug.visible
 	elif event.is_action_pressed("start_in_air"):
 		_start_again(false)
 	elif event.is_action_pressed("start_on_runway"):
 		_start_again(true)
-	elif event.is_action_pressed("pause"):
-		get_tree().quit()
 
 
 ## Moves the player and everything that is around the player or remembers a place.
@@ -363,9 +367,26 @@ func _explode(at: Vector3, scene: PackedScene) -> void:
 func _on_downed(aircraft: Aircraft) -> void:
 	$Bullets.targets.erase(aircraft)
 	_hud.message = "You went down"
-	get_tree().create_timer(retry).timeout.connect(_start_again.bind(from_strip)) # not the tree itself, which would outlive this try
+	get_tree().create_timer(retry, false).timeout.connect(_start_again.bind(from_strip)) # not the tree itself, which would outlive this try
 
 
 func _start_again(on_strip: bool) -> void:
 	from_strip = on_strip
+	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _restart_last() -> void:
+	_start_again(from_strip)
+
+
+func _pause_choices() -> Dictionary[String, Callable]:
+	var choices := super()
+	choices["Turn enemies off" if with_enemies else "Turn enemies on"] = _switch_enemies
+	return choices
+
+
+## Starts again, which spares clearing up locks and missiles in the air.
+func _switch_enemies() -> void:
+	with_enemies = not with_enemies
+	_restart_last()

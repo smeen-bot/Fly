@@ -5,7 +5,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 
 ## Now
 
-- The game opens on a main menu (`src/game/menu.tscn`): the sandbox, the missions Scramble and Hold the Line, or quit. Esc pauses, and the
+- The game opens on a main menu (`src/game/menu.tscn`): the sandbox, the missions Scramble and Hold the Line, the Fortun valley, or quit. Esc pauses, and the
   pause panel leads back to the menu.
 - Mission "Scramble" (`src/game/scramble.gd`): a briefing, then the player starts on the runway while three Tu-95 bombers
   come in from 50 km west, over the North Sea, with two MiG-29s beside them. About 4 minutes until they arrive.
@@ -142,7 +142,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     with about a second of good hits, but does nothing to tanks and buildings.
   - Not in: Mavericks' own seeker picture, laser guidance, damage to the player's own base, the weight of the pod and racks.
 - The row at the bottom of the screen lists the munitions and flares left, with the one Space launches lit.
-  The pause menu lists the controls (`CONTROLS` in `src/game/dogfight.gd`). They cannot be changed there.
+  The pause menu lists the controls (`CONTROLS` in `src/game/sortie.gd`). They cannot be changed there.
 - Left Alt is the combo key: with it held, other keys get a second job (`_unhandled_input` in
   `src/game/player_pilot.gd`). Q and E do not yaw while it is held.
 - Flaps (F: raised, take-off, landing) and landing gear (G), from War Thunder's data for the Norwegian F-16AM
@@ -219,7 +219,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 - Chase camera (`src/game/player_pilot.gd`): the view widens from 70 to 85 degrees between 240 and 400 m/s, and the camera hangs back up to 1.5 m
   against the pull. It is never turned by either, and the zoom and the targeting pod keep their own view. All estimates.
 
-- Looping valley (`src/game/fortun_valley.tscn`, run by itself with F6, not in the menu yet): ground attack through four rows of 20 km that lead into each other
+- Looping valley (`src/game/fortun_valley.tscn`, "Fortun valley" in the main menu): ground attack through four rows of 20 km that lead into each other
   for ever, 1, 2, 3, 4, 1. Row 1 is the real valley from Skjolden past Fortun, rows 2 to 4 are made-up valleys of the same kind.
   - All rows begin and end with the same 3 km of bending fjord. In the middle of it the jet and everything around it jump to the next row, unseen.
   - 12 enemies a row: two columns of BMP-2s and BTR-82As with a Tunguska each, driving at 6 m/s, and 4 parked. No tanks (Andrew, 2026-12-29). None near a jump.
@@ -229,6 +229,8 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     one other job every 3 s: chute, repairs, flares and chaff, then one weapon at a time. Leave whenever you like. Enemies stay 3 km away. The rates are estimates.
     Land coming down the valley: from the other end a hill stands in a normal glide path. In simulation the F-16 stops after 480 m with chute and brakes, and
     lifts off after 510 m with everything loaded.
+  - Esc opens the pause menu that every mode has (`src/game/sortie.gd`). Always the ground attack loadout.
+  - Without enemies: a switch in the main menu, and in the pause menu, where it starts the flight again. Kept until the game is closed.
   - Later, once the landing feels good: a column that attacks the strip.
 
 ## Tuning

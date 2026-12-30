@@ -132,7 +132,7 @@ func _draw_enemy(plane: Aircraft, enemy: Aircraft) -> void:
 
 ## Shows the way home from afar.
 func _draw_base(plane: Aircraft) -> void:
-	var base := Airbase.middle()
+	var base := _base()
 	var gap := base.distance_to(plane.model.position)
 	if gap < BASE_IN_SIGHT:
 		return
@@ -141,8 +141,17 @@ func _draw_base(plane: Aircraft) -> void:
 		_draw_arrow(base, INK, 0.8)
 		return
 	draw_line(at + Vector2(-9.0, 0.0), at + Vector2(9.0, 0.0), INK, 2.0, true)
-	_text(at + Vector2(-80.0, -10.0), "Base  %.1f km" % (gap / 1000.0), 14, INK,
+	_text(at + Vector2(-80.0, -10.0), "%s  %.1f km" % [_base_name(), gap / 1000.0], 14, INK,
 			HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+
+
+## Where to land.
+func _base() -> Vector3:
+	return Airbase.middle()
+
+
+func _base_name() -> String:
+	return "Base"
 
 
 ## The pod's cross, with what it looks at.

@@ -219,6 +219,18 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 - Chase camera (`src/game/player_pilot.gd`): the view widens from 70 to 85 degrees between 240 and 400 m/s, and the camera hangs back up to 1.5 m
   against the pull. It is never turned by either, and the zoom and the targeting pod keep their own view. All estimates.
 
+- Looping valley (`src/game/fortun_valley.tscn`, run by itself with F6, not in the menu yet): ground attack through four rows of 20 km that lead into each other
+  for ever, 1, 2, 3, 4, 1. Row 1 is the real valley from Skjolden past Fortun, rows 2 to 4 are made-up valleys of the same kind.
+  - All rows begin and end with the same 3 km of bending fjord. In the middle of it the jet and everything around it jump to the next row, unseen.
+  - 12 enemies a row: two columns of BMP-2s and BTR-82As with a Tunguska each, driving at 6 m/s, and 4 parked. No tanks (Andrew, 2026-12-29). None near a jump.
+    The first column of row 1 has no Tunguska: it shot the player down right after the start.
+    Those destroyed are replaced when the row is entered again, once mountains hide the place from the jet.
+  - Highway strip in row 1 (`src/world/road_strip.gd`), 1,500 by 20 m: stop beside the trucks and the crew works with the engine running, 60 kg of fuel a second and
+    one other job every 3 s: chute, repairs, flares and chaff, then one weapon at a time. Leave whenever you like. Enemies stay 3 km away. The rates are estimates.
+    Land coming down the valley: from the other end a hill stands in a normal glide path. In simulation the F-16 stops after 480 m with chute and brakes, and
+    lifts off after 510 m with everything loaded.
+  - Later, once the landing feels good: a column that attacks the strip.
+
 ## Tuning
 
 - Aircraft: `src/aircraft/f16am.tres` and `mig29.tres`. Defaults in `src/flight/aircraft_spec.gd` are the F-16AM.
@@ -243,6 +255,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 - Missions: exported values on the `Scramble` and `HoldTheLine` nodes in `src/game/dogfight.tscn`: numbers, distances, speeds, and for
   Hold the Line the time between waves and the vehicles' guns.
   Anti-air weapons are on the `AntiAir` node of each vehicle in `src/combat/targets/`, with defaults in `anti_air.gd`, and their missile in `sam.tres`. All of Hold the Line's are estimates.
+- Looping valley: exported values on `src/game/fortun_valley.tscn`: enemy speed, spacing and distances, and how fast the crew works.
 - Sandbox: exported values on `src/game/dogfight.tscn`. Mouse sensitivity and camera, with its widening and g lag: its `PlayerPilot` node. Eye, head limits and fields of view of the cockpit are there too.
 
 ## Assumed, to be confirmed by Andrew

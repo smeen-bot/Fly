@@ -22,6 +22,9 @@ const LAND := "res://assets/maps/stavanger.res"
 ## Makes the trees come out the same every time.
 const SEED := 7
 
+## No ground of this land is higher.
+var peak := PEAK
+
 ## The heights of all points. The first one is half a cell (FINER / 2 points) outside the map.
 var _fine := PackedFloat32Array()
 var _land: RealLand
@@ -71,9 +74,14 @@ func height_at(x: float, z: float) -> float:
 	return maxf(height, 0.0)
 
 
+## Height of the pavement at a point seen from above, or -INF off it.
+func pavement_at(point: Vector3) -> float:
+	return Airbase.pavement_at(point)
+
+
 ## True if no ground stands between two points.
 func clear_between(from: Vector3, to: Vector3) -> bool:
-	if minf(from.y, to.y) > PEAK:
+	if minf(from.y, to.y) > peak:
 		return true
 	var steps := int(from.distance_to(to) / CELL_SIZE)
 	for i in range(1, steps):
@@ -99,7 +107,7 @@ func meet(from: Vector3, way: Vector3, reach: float) -> Vector3:
 				else:
 					gone = middle
 			return from + way * gone
-		if way.y >= 0.0 and at.y > PEAK:
+		if way.y >= 0.0 and at.y > peak:
 			break
 		clear = gone
 		gone += maxf(above * 0.3, 5.0) # slopes are gentle enough not to be stepped over
@@ -113,27 +121,32 @@ func detail_around(node: Node3D) -> void:
 
 ## Grass, with bare rock where it is steep. Both textures are pale, as the land has colours of its own.
 func _add_ground() -> void:
+	var heights := Image.create_from_data(FINE_WIDTH, FINE_WIDTH, false, Image.FORMAT_RF, _fine.to_byte_array())
+	var margin := (DRAWN - CELLS * FINER) / 2
+	var corner := -HALF_SIZE - margin * SPACING
+	_lay_ground(_amid(heights, margin, Color(SEA_FLOOR, 0.0, 0.0)), _amid(_land.ground, margin, Color(SHORE, 0.5)), SPACING, Vector2(corner, corner), 0.02, 0.03)
+
+
+## Draws ground from pictures of its heights and colours, whose first pixel is at corner (x and z). The two textures repeat
+## this many times a metre.
+func _lay_ground(heights: Image, colours: Image, spacing: float, corner: Vector2, rock: float, grass: float) -> void:
 	var ground := Terrain3D.new()
 	ground.name = "Ground"
 	ground.collision_mode = Terrain3DCollision.DISABLED # the game asks height_at() instead
-	ground.vertex_spacing = SPACING
+	ground.vertex_spacing = spacing
 	ground.mesh_size = 128 # cliffs that stand in the sea need a finer shoreline
 	ground.free_editor_textures = false # they are made here, so they could not be loaded again
 	ground.assets = Terrain3DAssets.new()
 	ground.material = Terrain3DMaterial.new()
 	add_child(ground)
 	ground.change_region_size(REGION)
-	ground.assets.set_texture_asset(0, _texture("Rock", Color("#a4a4a4"), Color("#f0f0f0"), 0.02, 3))
-	ground.assets.set_texture_asset(1, _texture("Grass", Color("#b4b4b4"), Color("#f8f8f8"), 0.03, 4))
+	ground.assets.set_texture_asset(0, _texture("Rock", Color("#a4a4a4"), Color("#f0f0f0"), rock, 3))
+	ground.assets.set_texture_asset(1, _texture("Grass", Color("#b4b4b4"), Color("#f8f8f8"), grass, 4))
 	ground.material.world_background = Terrain3DMaterial.NONE
 	ground.material.auto_shader_enabled = true
 	for setting: Array in [["auto_base_texture", 0], ["auto_overlay_texture", 1], ["auto_slope", 1.6], ["auto_height_reduction", 0.0]]:
 		ground.material.set_shader_param(setting[0], setting[1])
-	var heights := Image.create_from_data(FINE_WIDTH, FINE_WIDTH, false, Image.FORMAT_RF, _fine.to_byte_array())
-	var margin := (DRAWN - CELLS * FINER) / 2
-	var corner := -HALF_SIZE - margin * SPACING
-	ground.data.import_images([_amid(heights, margin, Color(SEA_FLOOR, 0.0, 0.0)), null, _amid(_land.ground, margin, Color(SHORE, 0.5))],
-			Vector3(corner, 0.0, corner), 0.0, 1.0)
+	ground.data.import_images([heights, null, colours], Vector3(corner.x, 0.0, corner.y), 0.0, 1.0)
 
 
 ## Puts a picture of our map in the middle of what Terrain3D draws, with one colour around it.

@@ -34,6 +34,8 @@ var damage_model: DamageModel
 var alive := true
 ## Seconds until rearmed, counting down while stopped at the airbase with something missing. Otherwise 0.
 var rearming := 0.0
+## Rearms by itself while stopped on pavement. Off where a crew does it step by step with refill().
+var rearms_itself := true
 ## Object with a fly(delta) method, called before every physics step while alive.
 ## Not a Callable, because a Callable would not keep an AiPilot from being freed.
 var pilot: Object
@@ -119,7 +121,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if alive and pilot != null:
 		pilot.fly(delta)
-	model.pavement = Airbase.pavement_at(model.position)
+	model.pavement = terrain.pavement_at(model.position)
 	var rolling := model.on_wheels()
 	var sink := -model.velocity.y
 	model.step(delta, stick)
@@ -345,6 +347,41 @@ func rearm() -> void:
 	_weigh_missiles()
 
 
+## Pumps in this much fuel in kg, up to what it starts with. True once it has that.
+func refuel(kilos: float) -> bool:
+	model.fuel = minf(model.fuel + kilos, spec.start_fuel) if model.fuel < spec.start_fuel else model.fuel
+	return model.fuel >= spec.start_fuel
+
+
+## Does one more job of rearming: packs the chute, repairs, brings flares and chaff, or hangs one weapon. Says which, or "" when
+## nothing is missing.
+func refill() -> String:
+	if model.chute != FlightModel.Chute.PACKED:
+		model.pack_chute()
+		return "Drag chute packed"
+	if health < spec.max_health:
+		health = spec.max_health
+		if damage_model != null:
+			damage_model.repair()
+		for store in $Pylons.get_children():
+			store.show()
+		return "Repaired"
+	if flares < spec.flares or chaff < spec.chaff:
+		flares = spec.flares
+		chaff = spec.chaff
+		return "Flares and chaff loaded"
+	for rail in _rails:
+		if _carried().any(func(missile: Missile) -> bool: return missile.transform.origin.is_equal_approx(rail.place.origin)):
+			continue
+		var missile: Missile = load(rail.scene).instantiate()
+		missile.transform = rail.place
+		$Pylons.add_child(missile)
+		_hang(missile)
+		_weigh_missiles()
+		return "%s loaded" % missile.spec.title
+	return ""
+
+
 func _hang(missile: Missile) -> void:
 	if missile is GroundWeapon:
 		ground_weapons.append(missile)
@@ -371,7 +408,7 @@ func _too_hard(sink: float) -> bool:
 func _wait_for_rearming(delta: float) -> void:
 	var complete := health == spec.max_health and model.fuel >= LOW_FUEL * spec.start_fuel and flares == spec.flares and chaff == spec.chaff and _carried().size() == _rails.size() \
 			and model.chute == FlightModel.Chute.PACKED
-	if not alive or complete or not model.on_wheels() or model.velocity.length() > 0.5:
+	if not rearms_itself or not alive or complete or not model.on_wheels() or model.velocity.length() > 0.5:
 		rearming = 0.0
 		return
 	if rearming == 0.0:

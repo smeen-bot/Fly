@@ -282,8 +282,8 @@ class Valley:
         low = np.maximum(floor, 2.0)
         # Steep walls here, less steep ones there, that also bend in and out more the higher up they are.
         steep = 0.72 + 0.35 * bends
-        # Steepest around the jump, so that they hide what comes after the bends.
-        steep *= 0.5 + 0.5 * smooth(3000, 4400, XS) * (1 - smooth(PERIOD_X - 1400, PERIOD_X, XS))
+        # Gentler around the jump, where all is made up: as green as the real valley, and still hiding enemies past the bends.
+        steep *= 1.4 - 0.4 * smooth(3000, 6000, XS) * (1 - smooth(PERIOD_X - 3000, PERIOD_X, XS))
         rise = np.interp((beyond + 260 * bends * smooth(0, 700, beyond)) / steep, *wall)
         cut = low + np.maximum(land - low, 30.0) * rise
         # The shore falls away under water. It is steep, or it would zigzag from afar.

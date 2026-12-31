@@ -25,6 +25,8 @@ const CORNER := Vector2(-3 * REGION * GRID, -3 * REGION * GRID)
 const LEG: Array[Vector2] = [Vector2(1330.0, 5130.0), Vector2(1742.0, 2550.0)]
 ## How far houses are drawn, in metres, and so how far out they need copies.
 const TOWN_SEEN := 12000.0
+## And rivers. Beyond this the ground's colour stands in for them.
+const RIVERS_SEEN := 9000.0
 
 var _data: FortunRows
 var _tiles: Array[PackedFloat32Array] = []
@@ -108,6 +110,18 @@ func height_at(x: float, z: float) -> float:
 	return maxf(here, 0.0)
 
 
+## The most that the drawn ground can be high at a point: Terrain3D splits some squares along the other diagonal than height_at().
+func highest_drawn_at(x: float, z: float) -> float:
+	var u := fposmod(x - START.x, GRID)
+	var v := fposmod(z - START.y, GRID)
+	var first := height_at(x - u, z - v)
+	var last := height_at(x - u + GRID, z - v + GRID)
+	var side := height_at(x - u + GRID, z - v) if u > v else height_at(x - u, z - v + GRID)
+	u /= GRID
+	v /= GRID
+	return maxf(height_at(x, z), first + (side - first) * maxf(u, v) + (last - side) * minf(u, v))
+
+
 ## The height at a point of the copy this many periods along and across, or of the next copy if it is just past the end.
 func _point(along: int, across: int, column: int, row: int) -> float:
 	if column == POINTS.x:
@@ -138,6 +152,14 @@ func strip() -> Airbase.Strip:
 ## The road through a row on the map, up the valley, from the start of the shared stretch to the end of the next one.
 func road(row: int) -> PackedVector2Array:
 	return Transform2D(0.0, START + Vector2(0.0, row * PERIOD.y)) * _data.roads[row]
+
+
+## The rivers and streams of a row, as in FortunRows, but on the map.
+func rivers(row: int) -> PackedVector4Array:
+	var found := _data.rivers[row].duplicate()
+	for i in found.size():
+		found[i] += Vector4(START.x, 0.0, START.y + row * PERIOD.y, 0.0)
+	return found
 
 
 ## The corner of every copy of a row within reach metres of where the player can be, measured from the first one's.
@@ -187,6 +209,26 @@ func _add_sea() -> void:
 		depths.append(half)
 	# The points are the middles of pixels.
 	$Sea.seabed = TidewaterSeabed.create_from_image(_spread(depths), CORNER - Vector2.ONE * GRID * 0.5, Vector2(REGIONS * REGION) * GRID)
+	_add_rivers()
+
+
+func _add_rivers() -> void:
+	var look := River.look(_texture("Ripples", Color.BLACK, Color.WHITE, 1.0, 5))
+	for row in ROWS:
+		for mesh in River.meshes(self, rivers(row)):
+			var middle := mesh.get_aabb().get_center()
+			var wide := mesh.get_aabb().size.length() * 0.5
+			for by in copies(row, RIVERS_SEEN):
+				by.z -= row * PERIOD.y
+				if is_in_reach(by + middle, wide, RIVERS_SEEN):
+					var river := MeshInstance3D.new()
+					river.mesh = mesh
+					river.material_override = look
+					river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					river.position = by
+					river.visibility_range_end = RIVERS_SEEN + wide
+					river.add_to_group("rivers")
+					add_child(river)
 
 
 func _add_trees() -> void:

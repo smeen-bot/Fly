@@ -13,6 +13,7 @@ func _init() -> void:
 		land.woods = _picture(folder + "woods_%d.raw" % row, Image.FORMAT_L8)
 		land.buildings = FileAccess.get_file_as_bytes(folder + "buildings_%d.raw" % row).to_float32_array()
 		all.rows.append(land)
+		all.rivers.append(FileAccess.get_file_as_bytes(folder + "rivers_%d.raw" % row).to_vector4_array())
 		all.roads.append(FileAccess.get_file_as_bytes(folder + "road_%d.raw" % row).to_vector2_array())
 	var strip := FileAccess.get_file_as_bytes(folder + "strip.raw").to_float32_array()
 	all.strip = Vector4(strip[0], strip[1], strip[2], strip[3])

@@ -58,6 +58,10 @@ RIVER = (62, 80, 84)
 CLIFF = (98, 97, 92)
 STEEPEST_ROAD = 0.15
 FIELD = (106, 114, 66)
+GRAVEL = (112, 110, 102)
+# Metres from the middle of a river to its banks: the main one of a row, the other real one that reaches the fjord, and streams.
+MAIN, SECOND, STREAM = 30.0, 18.0, 5.0
+BANK = 10.0  # the bed goes on this far under the banks, so that a river's edge is as smooth as its line and not as the grid
 
 
 def affine(corner, heading, flip=1.0):
@@ -416,6 +420,97 @@ def level_road(heights, road):
     return result
 
 
+def room(road, strip):
+    """Metres from each point to where a river may not come: the road, and the ground levelled around the strip."""
+    away = cKDTree(road).query(np.column_stack([XS.ravel(), ZS.ravel()]))[0].reshape(XS.shape) - 18
+    if strip is not None:
+        middle, ahead = (strip[0] + strip[1]) / 2, (strip[1] - strip[0]) / STRIP[0]
+        along, aside = (XS - middle[0]) * ahead[0] + (ZS - middle[1]) * ahead[1], (ZS - middle[1]) * ahead[0] - (XS - middle[0]) * ahead[1]
+        away = np.minimum(away, np.hypot(np.maximum(np.abs(along) - STRIP[0] / 2 - 30, 0), np.maximum(np.abs(aside) - 55, 0)) - 5)
+    return away
+
+
+def past_strip(line, strip):
+    """Moves a river that runs under the strip to the side of it where most of it is."""
+    middle, ahead = (strip[0] + strip[1]) / 2, (strip[1] - strip[0]) / STRIP[0]
+    right = np.array([-ahead[1], ahead[0]])
+    along, aside = (line - middle) @ ahead, (line - middle) @ right
+    beside = np.abs(along) < STRIP[0] / 2 + 60
+    side = np.sign(np.median(aside[beside]))
+    return line + right * (np.maximum(62 + MAIN - aside * side, 0) * beside * side)[:, None]
+
+
+def make_way(line, free, half):
+    """Bends a river away from the road where it is closer than its width. Where they cross, they still do."""
+    down, right = np.gradient(ndimage.gaussian_filter(free, 1.5, mode="nearest"), SPACING)
+    for _ in range(12):
+        push = np.clip(half + 4 - at(free, *line.T), 0, 8)[:, None]
+        line = line + push * np.column_stack([at(right, *line.T), at(down, *line.T)])
+        line = np.vstack([line[:1], ndimage.gaussian_filter1d(line, 2, axis=0, mode="nearest")[1:-1], line[-1:]])
+    return even(line, 12.0)
+
+
+def courses(line, heights, allowed, half):
+    """The dry pieces of a river, each from its top down to where it ends, some way into the water if there is any."""
+    dry = (at(heights, *line.T) > 0.5) & (at(allowed.astype(float), *line.T) > 0.99)
+    dry &= (line > 24).all(axis=1) & (line < (PERIOD_X - 24, PERIOD_Z - 24)).all(axis=1)  # what lies outside the row is not in it
+    marks = np.flatnonzero(np.diff(np.concatenate([[0], dry.astype(int), [0]])))
+    for a, b in zip(marks[::2], marks[1::2]):
+        if b - a < 6:
+            continue
+        ground = ndimage.gaussian_filter1d(at(heights, *line[a:b].T), 30, mode="nearest")
+        top = int(np.argmax(ground))
+        # Down both ways from a top in between.
+        pieces = [(a, a + top + 1, -1), (a + top, b, 1)] if 100 < top < b - a - 100 and half > STREAM else [(a, b, 1 if ground[0] > ground[-1] - 1.5 else -1)]
+        if half == STREAM and top < (b - a) / 2 and ground[0] > ground[-1]:
+            pieces = [(a + top, b, 1)]  # from the top of the hill, and not through it from behind
+        for first, last, way in pieces:
+            into = [at(heights, *line[[i]].T)[0] <= 0.5 for i in (max(first - 1, 0), min(last, len(line) - 1))]
+            first, last = max(first - 4 * into[0], 0), min(last + 4 * into[1], len(line))
+            yield line[first:last][::way], into[::way]
+
+
+def flow(line, into, heights, road, free, half):
+    """Points of a river as x, height of its water, z and metres to its banks, which are 0 where the road goes over it."""
+    gone = np.arange(len(line)) * 12.0
+    wide = np.full(len(line), half)
+    if half > STREAM and not into[0]:
+        wide *= 0.2 + 0.8 * smooth(0, 1200, gone)
+    wide = ndimage.gaussian_filter1d(np.clip(at(free, *line.T), min(5.0, half), wide), 2, mode="nearest")
+    ahead = np.gradient(line, axis=0)
+    right = np.column_stack([-ahead[:, 1], ahead[:, 0]]) / np.hypot(*ahead.T)[:, None]
+    across = np.array([at(heights, *(line + right * (wide * share)[:, None]).T) for share in np.linspace(-1, 1, 7)])
+    ground = across.min(axis=0)
+    away, near = cKDTree(road).query(line)
+    ground = np.where(away < 45, np.minimum(ground, at(heights, *road[near].T) - 1.0), ground)
+    water = ndimage.gaussian_filter1d(np.minimum.accumulate(ground), 3, mode="nearest") - 0.6
+    water = np.maximum(water, 1.1)
+    # Almost down to the sea or a lake at the ends. The game lets it dive under where the ground does.
+    if into[0]:
+        water[:] = 0.6
+    elif into[1]:
+        water[-6:] = 0.9, 0.7, 0.6, 0.6, 0.6, 0.6
+    return np.column_stack([line[:, 0], water, line[:, 1], np.where(away < 9, 0, wide)]), wide
+
+
+def carve(heights, rivers, share):
+    """Digs the beds. Also returns the metres from each point to the nearest bank, less than 0 in the water."""
+    shore = np.full(XS.shape, 1e3)
+    # The wide ones last, over the ends of the streams that join them.
+    for big in (False, True):
+        some = [(points, wide) for points, wide in rivers if (wide.max() > STREAM) == big]
+        if not some:
+            continue
+        points, wide = np.vstack([p for p, _ in some]), np.concatenate([w for _, w in some])
+        away, near = cKDTree(points[:, (0, 2)]).query(np.column_stack([XS.ravel(), ZS.ravel()]))
+        beyond = (away - wide[near]).reshape(XS.shape)
+        bed = np.maximum(points[near, 1] - 0.7, 0.4).reshape(XS.shape)
+        dug = (1 - smooth(BANK, BANK + np.clip(wide[near] * 1.5, 20, 45).reshape(XS.shape), beyond)) * share * (heights > 0.5)
+        heights = heights + (bed - heights) * dug
+        shore = np.minimum(shore, beyond)
+    return heights, shore
+
+
 def draw(line, wide=False):
     mask = rasterize([{"type": "LineString", "coordinates": (line / SPACING + 0.5).tolist()}], (NZ, NX), all_touched=wide).astype(bool)
     return mask
@@ -431,7 +526,7 @@ def wild_cover(heights, steep, patches, floor):
     return cover
 
 
-def paint(heights, cover, road, wet, lakes):
+def paint(heights, cover, road, shore_of_rivers, lakes):
     down, right = np.gradient(ndimage.gaussian_filter(heights, 1.0, mode="wrap"), SPACING)
     steep = np.hypot(down, right)
     ground = np.zeros((NZ, NX, 3))
@@ -449,13 +544,15 @@ def paint(heights, cover, road, wet, lakes):
     shore = (~sea & (ndimage.distance_transform_edt(~sea) < 1.5)) | sea
     ground[shore] = np.array(real.ROCK) * 0.85
     ground = ndimage.gaussian_filter(ground, (0.6, 0.6, 0), mode="wrap")
-    wet = (wet | lakes) & ~shore
+    gravel = (shore_of_rivers < 8) & ~shore
+    ground[gravel] = GRAVEL
+    wet = ((shore_of_rivers < 0) | lakes) & ~shore
     shine = ndimage.gaussian_filter(wet.astype(np.float32), 0.5, mode="wrap")
     ground = ground * (1 - shine[..., None]) + np.array(RIVER) * shine[..., None]
     paved = draw(road) & ~sea
     ground[paved] = ground[paved] * 0.15 + np.array(real.ROAD) * 0.85
     shine[paved] = 0
-    clear = ndimage.binary_dilation(draw(road, True), iterations=1) | wet | shore
+    clear = ndimage.binary_dilation(draw(road, True), iterations=1) | wet | shore | (shore_of_rivers < 20)  # the game takes a point's trees as far as the next points, 17 m away
     woods = ndimage.gaussian_filter(((cover == real.TREES) & ~clear).astype(np.float32), 0.6, mode="wrap")
     woods[clear] = 0
     return np.dstack([np.clip(ground, 0, 255), 128 - 90 * shine]).astype(np.uint8), (np.clip(woods, 0, 1) * 255).astype(np.uint8)
@@ -528,7 +625,7 @@ def prepare(folder):
 
     for number, seed in enumerate(SEEDS):
         random = np.random.default_rng(seed)
-        side_rivers, strip = [], None
+        streams, strip = [], None
         if number == 0:
             blend = 300 * bends
             truth = smooth(REAL[0], REAL[0] + FADE, XS + blend) * (1 - smooth(REAL[1] - FADE, REAL[1], XS + blend)) * own_share
@@ -546,7 +643,11 @@ def prepare(folder):
             rest = rest[(rest[:, 0] > 16400) & (rest[:, 0] < PERIOD_X - 900)]
             middle = even(ndimage.gaussian_filter1d(even(np.vstack([way, rest]), 12.0), 1.5, axis=0, mode="nearest"), 12.0)
             middle, strip = straighten(middle)
-            real_rivers = [line for _, line in rivers.values()]
+            # On the map the two at the fjord end just short of our shore.
+            onward = lambda line: even(np.vstack([line, line[-1] + (line[-1] - line[-4]) / np.hypot(*(line[-1] - line[-4])) * 150]), 12.0)
+            main_rivers = [(past_strip(even(line, 12.0), strip) if name == "Fortunselvi" else onward(even(line, 12.0)), SECOND if name == "Mørkriselvi" else MAIN)
+                           for name, line in rivers.values() if name in ("Fortunselvi", "Eidselvi", "Mørkriselvi")]
+            streams = [even(line, 12.0) for name, line in rivers.values() if name not in ("Fortunselvi", "Eidselvi", "Mørkriselvi") and len(line) > 2]
             houses = osm.buildings()
         else:
             truth = np.zeros_like(XS)
@@ -579,15 +680,14 @@ def prepare(folder):
                 far = np.linspace(0, 1, len(side_line))
                 side_valley = Valley(side_line, max(floor[start], 0) + random.uniform(120, 330) + 520 * far ** 1.3, 90 - 40 * far, wander)
                 heights = heights + (np.minimum(side_valley.cut(heights, wall, bends), heights) - heights) * own_share
-                side_rivers.append(side_line)
+                streams.append(side_line[::-1])
             heights = out.cut(heights, wall, bends)
             middle = shore_road(out)
             middle = middle[(middle[:, 0] > 4300) & (middle[:, 0] < PERIOD_X - 900)]
-            real_rivers = []
             wander = 0.45 * width[:, None] * np.sin(np.arange(len(line)) / random.uniform(28, 45))[:, None]
             ahead = np.gradient(line, axis=0)
             river = line + np.column_stack([-ahead[:, 1], ahead[:, 0]]) / np.hypot(*ahead.T)[:, None] * wander
-            side_rivers.append(river[floor > 0])
+            main_rivers = [(even(river, 12.0)[::-1], MAIN)]
 
         beyond = out.beyond(XS, ZS)[0]
         near_floor = (beyond < -15) & (XS > (15800 if number == 0 else 0))
@@ -613,6 +713,34 @@ def prepare(folder):
             cover[around] = np.where(cover[around] == real.TREES, real.GRASS, cover[around])
             np.array([centre[0], height, centre[1], math.degrees(math.atan2(ahead[0], -ahead[1]))], "<f4").tofile(folder / "strip.raw")
 
+        unriven = heights
+        free = room(road, strip)
+        # Real rivers only where the land is real, and none into the shared stretch.
+        allowed = (truth > 0.95) if number == 0 else own_share > 0.3
+        found = []
+        for line, half in main_rivers:
+            for piece, into in courses(make_way(line, free, half), heights, allowed, half):
+                found.append(flow(piece, into, heights, road, free, half))
+        if number == 0:
+            # The real river ends where the made-up pass begins. Another one goes down from there to the fjord.
+            beyond_pass = out.line[(out.line[:, 0] > 16500) & (out.line[:, 0] < 18400)]
+            for piece, into in courses(make_way(beyond_pass, free, MAIN), heights, own_share > 0.3, MAIN):
+                found.append(flow(piece, into, heights, road, free, MAIN))
+        middles, widths = np.vstack([points[:, (0, 2)] for points, _ in found]), np.concatenate([wide for _, wide in found])
+        for line in streams:
+            away, near = cKDTree(middles).query(line)
+            inside = np.flatnonzero(away < widths[near] - 4)
+            if len(inside):
+                line = line[:inside[0] + 1]
+            elif 12 < away[-1] < 350 and at(heights, *line[-1:].T)[0] > 0.5:
+                line = even(np.vstack([line, middles[near[-1]]]), 12.0)  # on to the main river
+                line = line[:np.argmax(cKDTree(middles).query(line)[0] < widths[near[-1]] - 4) + 1]
+            if len(line) < 35:  # arms of the real river, cut off by the wider one
+                continue
+            for piece, into in courses(line, heights, allowed, STREAM):
+                found.append(flow(piece, into, heights, road, np.full(XS.shape, 1e3), STREAM))
+        heights, river_shore = carve(heights, found, smooth(0, 0.3, own_share) * smooth(-4, 14, free))
+
         # The same to the last bit in every row: nothing but rounding should be left to copy over.
         same = own_share == 0
         print("row", number + 1, "differs from the shared land by up to %.2f m before copying" % np.abs(heights - common)[same].max())
@@ -626,20 +754,18 @@ def prepare(folder):
             grown = np.where((truth > 0.5) & ~was_water, cover, grown)
             grown = np.where((truth < 0.95) & (grown == real.WATER), real.GRASS, grown)
             grown = np.where((np.hypot(down, right) > 0.25) & (grown == real.WATER), real.TREES, grown) # cliffs in shadow, taken for water
-        wet = np.zeros((NZ, NX), bool)
-        for line in real_rivers:
-            wet |= draw(line) & (truth > 0.95)
-        for line in side_rivers:
-            wet |= draw(line)
+            # What satellites saw of the rivers and puddles in the valley: the rivers have water of their own now, elsewhere.
+            grown = np.where((heights < 170) & (grown == real.WATER) & (heights > 0), real.GRASS, grown)
         lake_mask = (grown == real.WATER) & (heights > 0)
-        ground, woods = paint(heights, grown, road, wet, lake_mask)
+        ground, woods = paint(heights, grown, road, river_shore, lake_mask)
         if number == 0:
             houses = houses[(houses[:, 0] > 4900) & (houses[:, 0] < 15900) & (houses[:, 1] > 1000) & (houses[:, 1] < PERIOD_Z - 1000)]
             dx, dz = houses[:, 0] - centre[0], houses[:, 1] - centre[1]
             houses = houses[~((np.abs(dx * ahead[0] + dz * ahead[1]) < STRIP[0] / 2 + 150) & (np.abs(-dx * ahead[1] + dz * ahead[0]) < 62))]
             houses = houses[(at(heights, houses[:, 0], houses[:, 1]) > 1) & (cKDTree(road).query(houses[:, :2])[0] > 9)]
         else:
-            houses = farms(random, heights, road, out)
+            houses = farms(random, unriven, road, out)
+        houses = houses[at(river_shore, houses[:, 0], houses[:, 1]) > np.maximum(houses[:, 3], houses[:, 4]) / 2]
         if number > 0:
             for field, first_field in ((ground, saved_ground), (woods, saved_woods)):
                 field[same] = first_field[same]
@@ -650,6 +776,9 @@ def prepare(folder):
         woods.tofile(folder / f"woods_{number + 1}.raw")
         houses.astype("<f4").tofile(folder / f"buildings_{number + 1}.raw")
         road.astype("<f4").tofile(folder / f"road_{number + 1}.raw")
+        # A last point without width between two rivers.
+        np.vstack([np.vstack([points, points[-1:] * (1, 1, 1, 0)]) for points, _ in found]).astype("<f4").tofile(folder / f"rivers_{number + 1}.raw")
+        print("   rivers", [(len(points) * 12, round(float(wide.max()))) for points, wide in found])
         steps = np.hypot(*np.diff(road, axis=0).T)
         print("   highest %.0f, woods %.2f, water %.3f, buildings %d, road %.1f km, longest step %.0f m" % (heights.max(), (woods > 127).mean(),
               (heights < 0).mean(), len(houses), steps.sum() / 1000, steps.max()), "road lowest %.1f" % at(heights, *road.T).min())

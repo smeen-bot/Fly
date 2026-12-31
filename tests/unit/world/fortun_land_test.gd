@@ -180,3 +180,78 @@ func test_strip_is_level_and_the_only_pavement() -> void:
 			assert_float(_land.height_at(at.x, at.z)).is_between(strip.middle.y - 0.3, strip.middle.y - 0.05)
 			assert_bool(is_equal_approx(_land.pavement_at(at), strip.middle.y)).is_equal(x < 10.0)
 	assert_float(_land.pavement_at(Airbase.middle())).is_equal(-INF)
+
+
+## The rivers of a row, each on its own.
+func _rivers(row: int) -> Array[PackedVector4Array]:
+	var found: Array[PackedVector4Array] = [PackedVector4Array()]
+	var points := _land.rivers(row)
+	for i in points.size():
+		if i > 0 and Vector2(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z).length() > 40.0:
+			found.append(PackedVector4Array())
+		found[-1].append(points[i])
+	return found
+
+
+func test_every_row_has_a_wide_main_river_and_all_rivers_run_down() -> void:
+	for row in FortunLand.ROWS:
+		var wide := 0
+		var climb := 0.0
+		for river in _rivers(row):
+			for i in river.size():
+				wide += int(river[i].w > 29.0)
+				if i > 0:
+					climb = maxf(climb, river[i].y - river[i - 1].y)
+		prints("Row", row + 1, "km of river 60 m wide:", wide * 0.012)
+		assert_int(wide).is_greater(5000 / 12)
+		assert_float(climb).is_less(0.1)
+
+
+func test_nothing_stands_in_a_river() -> void:
+	for row in FortunLand.ROWS:
+		var road := _land.road(row)
+		var buildings := _land._data.rows[row].buildings
+		var corner := FortunLand.START + Vector2(0.0, row * FortunLand.PERIOD.y)
+		var wood := 0.0
+		var dry := 0
+		var nearest_house := INF
+		for river in _rivers(row):
+			for i in range(1, river.size() - 1):
+				var at := Vector2(river[i].x, river[i].z)
+				if river[i].w == 0.0:
+					continue
+				var right := Vector2(river[i + 1].x - river[i - 1].x, river[i + 1].z - river[i - 1].z).normalized().orthogonal()
+				var by_road := false
+				for point in road:
+					by_road = by_road or point.distance_squared_to(at) < 110.0 * 110.0
+				for share: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+					var there := at + right * river[i].w * share
+					wood = maxf(wood, _land.wood_at(there.x, there.y))
+					# Streams lie on the ground however it runs. The banks of the road and the strip may reach into the water.
+					if river[i].w > River.STREAM and not by_road:
+						dry += int(_land.height_at(there.x, there.y) > river[i].y + 0.1)
+				for j in range(0, buildings.size(), City.STRIDE):
+					nearest_house = minf(nearest_house, (corner + Vector2(buildings[j], buildings[j + 1])).distance_to(at) - river[i].w)
+		assert_float(wood).is_equal(0.0)
+		assert_int(dry).is_equal(0)
+		assert_float(nearest_house).is_greater(2.0)
+
+
+func test_no_ground_shows_through_streams() -> void:
+	for row in FortunLand.ROWS:
+		var through := 0
+		var faces := 0
+		for mesh in River.meshes(_land, _land.rivers(row)):
+			var arrays := mesh.surface_get_arrays(0)
+			if Array(arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).any(func(kind: Vector2) -> bool: return kind.y > River.STREAM):
+				continue
+			var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i in range(0, indices.size(), 3):
+				var middle := (corners[indices[i]] + corners[indices[i + 1]] + corners[indices[i + 2]]) / 3.0
+				if minf(corners[indices[i]].y, minf(corners[indices[i + 1]].y, corners[indices[i + 2]].y)) > 0.0:
+					faces += 1
+					through += int(middle.y < _land.highest_drawn_at(middle.x, middle.z))
+		prints("Row", row + 1, "faces of streams:", faces, "with ground through them:", through)
+		assert_int(faces).is_greater(1000)
+		assert_int(through).is_equal(0)

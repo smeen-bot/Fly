@@ -207,6 +207,19 @@ func test_every_row_has_a_wide_main_river_and_all_rivers_run_down() -> void:
 		assert_float(climb).is_less(0.1)
 
 
+func test_no_arm_of_the_sea_cuts_a_wide_river_in_two() -> void:
+	for row in FortunLand.ROWS:
+		var mouths: Array[Vector2] = []
+		for river in _rivers(row):
+			for i: int in [0, river.size() - 2]: # the last point has no width
+				if river[i].w > 29.0:
+					mouths.append(Vector2(river[i].x, river[i].z))
+		assert_int(mouths.size()).is_greater(1)
+		for i in mouths.size():
+			for j in i:
+				assert_float(mouths[i].distance_to(mouths[j])).is_greater(300.0)
+
+
 func test_nothing_stands_in_a_river() -> void:
 	for row in FortunLand.ROWS:
 		var road := _land.road(row)

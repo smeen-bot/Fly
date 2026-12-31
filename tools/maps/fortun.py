@@ -597,6 +597,8 @@ def prepare(folder):
     bodies, _ = ndimage.label(lakes & (XS > 6900) & (XS < 7900) & (ZS > 2660) & (ZS < 4500) & (place < 9))
     lake = bodies == bodies[int(3500 / SPACING), int(7350 / SPACING)]
     lake = ndimage.binary_fill_holes(lake)
+    # Without the end of the river that flows into it, which is less than 150 m wide: that would become an arm of the sea in the river's bed.
+    lake = ndimage.binary_opening(lake, np.hypot(*np.mgrid[-6:7, -6:7]) < 6.1)
     level = float(np.median(place[lake]))
     print("Eidsvatnet at %.1f m, %.2f km2" % (level, lake.sum() * SPACING ** 2 / 1e6))
     place = np.where(sea, 0.0, np.maximum(place - level * (1 - smooth(0, 250, ndimage.distance_transform_edt(~lake) * SPACING)), 1.6))
@@ -643,9 +645,10 @@ def prepare(folder):
             rest = rest[(rest[:, 0] > 16400) & (rest[:, 0] < PERIOD_X - 900)]
             middle = even(ndimage.gaussian_filter1d(even(np.vstack([way, rest]), 12.0), 1.5, axis=0, mode="nearest"), 12.0)
             middle, strip = straighten(middle)
-            # On the map the two at the fjord end just short of our shore.
-            onward = lambda line: even(np.vstack([line, line[-1] + (line[-1] - line[-4]) / np.hypot(*(line[-1] - line[-4])) * 150]), 12.0)
-            main_rivers = [(past_strip(even(line, 12.0), strip) if name == "Fortunselvi" else onward(even(line, 12.0)), SECOND if name == "Mørkriselvi" else MAIN)
+            # On the map they end just short of our shores.
+            further = lambda line: np.vstack([line, line[-1] + (line[-1] - line[-4]) / np.hypot(*(line[-1] - line[-4])) * 150])
+            onward = lambda line: even(further(further(even(line, 12.0))[::-1])[::-1], 12.0)
+            main_rivers = [(past_strip(onward(line), strip) if name == "Fortunselvi" else onward(line), SECOND if name == "Mørkriselvi" else MAIN)
                            for name, line in rivers.values() if name in ("Fortunselvi", "Eidselvi", "Mørkriselvi")]
             streams = [even(line, 12.0) for name, line in rivers.values() if name not in ("Fortunselvi", "Eidselvi", "Mørkriselvi") and len(line) > 2]
             houses = osm.buildings()
@@ -724,6 +727,8 @@ def prepare(folder):
         if number == 0:
             # The real river ends where the made-up pass begins. Another one goes down from there to the fjord.
             beyond_pass = out.line[(out.line[:, 0] > 16500) & (out.line[:, 0] < 18400)]
+            # Aside at the end, to meet the shore head-on instead of running along it.
+            beyond_pass = beyond_pass - np.outer(150 * smooth(3900, 4700, beyond_pass[:, 1]), (1, 0))
             for piece, into in courses(make_way(beyond_pass, free, MAIN), heights, own_share > 0.3, MAIN):
                 found.append(flow(piece, into, heights, road, free, MAIN))
         middles, widths = np.vstack([points[:, (0, 2)] for points, _ in found]), np.concatenate([wide for _, wide in found])

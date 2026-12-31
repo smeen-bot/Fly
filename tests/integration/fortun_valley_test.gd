@@ -118,6 +118,37 @@ func _assert_moved(before: Array[Vector3], by: Vector3) -> void:
 	assert_float(worst).is_less(0.02) # what single precision leaves at 20 km
 
 
+func _explosions() -> Array:
+	return _game.get_children().filter(func(child: Node) -> bool: return child is PyroluxExplosion3D)
+
+
+func test_an_explosion_stands_still_from_the_start_and_through_a_jump() -> void:
+	var there := _past_end(0, true)
+	_put_player(there)
+	_game._explode(there, FortunValley.EXPLOSION)
+	var explosion: PyroluxExplosion3D = _explosions()[0]
+	assert_vector(explosion.global_position).is_equal(there)
+	explosion._process(STEP)
+	assert_vector(explosion._velocity).is_equal(Vector3.ZERO)
+	_game._physics_process(0.0)
+	assert_vector(explosion.global_position).is_not_equal(there)
+	explosion._process(STEP)
+	assert_vector(explosion._velocity).is_equal_approx(Vector3.ZERO, Vector3.ONE * 0.5) # single precision at 20 km
+
+
+func test_a_bomb_and_the_vehicle_it_destroys_make_one_explosion() -> void:
+	var at := _first_post(1).vehicle.position
+	_game._explode(at, FortunValley.EXPLOSION)
+	_game._explode(at + Vector3(5.0, 0.0, 0.0), FortunValley.EXPLOSION)
+	assert_int(_explosions().size()).is_equal(1)
+	_game._explode(at + Vector3(40.0, 0.0, 0.0), FortunValley.EXPLOSION) # the next vehicle
+	_game._explode(at, FortunValley.AIR_BURST)
+	assert_int(_explosions().size()).is_equal(3)
+	(_explosions()[0] as PyroluxExplosion3D)._process(1.0)
+	_game._explode(at, FortunValley.EXPLOSION) # a later one
+	assert_int(_explosions().size()).is_equal(4)
+
+
 func test_missile_hits_its_target_after_a_jump() -> void:
 	var player := _game.player
 	var post: FortunValley.Post = _first_post(1) # the first of row 2

@@ -16,20 +16,13 @@ vec4 pyrolux_rand4(uint index, uint p_seed, uint stream) {
 	return vec4(pyrolux_rand(h), pyrolux_rand(h + 1u), pyrolux_rand(h + 2u), pyrolux_rand(h + 3u));
 }
 
-float pyrolux_hash3(vec3 p) {
-	uvec3 q = uvec3(ivec3(floor(p)) + ivec3(32768));
-	return pyrolux_rand(q.x * 73856093u ^ q.y * 19349663u ^ q.z * 83492791u);
-}
+// Random values on a 32 x 32 x 32 grid that repeats, set by PyroluxEffect3D.make_layer().
+uniform sampler3D noise_grid : filter_linear, repeat_enable;
 
+// One texture read instead of eight hashes: smoke covers the screen many times over, so this is most of its cost.
 float pyrolux_vnoise(vec3 p) {
-	vec3 i = floor(p);
 	vec3 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = mix(pyrolux_hash3(i), pyrolux_hash3(i + vec3(1.0, 0.0, 0.0)), f.x);
-	float b = mix(pyrolux_hash3(i + vec3(0.0, 1.0, 0.0)), pyrolux_hash3(i + vec3(1.0, 1.0, 0.0)), f.x);
-	float c = mix(pyrolux_hash3(i + vec3(0.0, 0.0, 1.0)), pyrolux_hash3(i + vec3(1.0, 0.0, 1.0)), f.x);
-	float d = mix(pyrolux_hash3(i + vec3(0.0, 1.0, 1.0)), pyrolux_hash3(i + vec3(1.0, 1.0, 1.0)), f.x);
-	return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+	return textureLod(noise_grid, (floor(p) + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0, 0.0).r;
 }
 
 float pyrolux_fbm(vec3 p, int p_octaves) {

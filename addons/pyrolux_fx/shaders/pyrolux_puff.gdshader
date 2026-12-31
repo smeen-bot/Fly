@@ -300,8 +300,11 @@ void fragment() {
 		qw.x /= mix(1.05, 0.3, clamp(qw.y * 0.5 + 0.5, 0.0, 1.0));
 		qw.y = qw.y * 0.9 + 0.08;
 	}
-	float n = pyrolux_fbm(nc + vec3(warp * 1.5, 0.0), octaves);
 	float d = length(qw);
+	if (d >= 1.0) { // nothing to see out here
+		discard;
+	}
+	float n = pyrolux_fbm(nc + vec3(warp * 1.5, 0.0), octaves);
 	float base = smoothstep(0.0, softness + 0.01, clamp(1.0 - d, 0.0, 1.0));
 	float v;
 	float th;

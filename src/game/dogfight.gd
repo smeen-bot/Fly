@@ -56,6 +56,8 @@ func _ready() -> void:
 	_heat.struck.connect(_on_struck)
 	_heat.burst.connect(_explode.bind(AIR_BURST))
 	_heat.blasted.connect(_on_blasted)
+	_prepare(EXPLOSION)
+	_prepare(AIR_BURST)
 	var start := Transform3D(Basis.looking_at(Vector3.RIGHT), Airbase.middle() + Vector3.UP * start_height) # on the way east
 	var enemy_start := start.translated_local(Vector3.FORWARD * enemy_distance)
 	_mission = _scramble if scrambling else _hold if holding else null
@@ -221,7 +223,3 @@ func blow_up(at: Vector3) -> void:
 ## A small explosion where a vehicle's shot lands.
 func shell(at: Vector3) -> void:
 	_explode(at, AIR_BURST)
-
-
-func _explode(at: Vector3, scene: PackedScene) -> void:
-	Pyrolux.spawn(self, scene, at)

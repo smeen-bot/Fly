@@ -86,6 +86,8 @@ func _ready() -> void:
 	_heat.struck.connect(_on_struck)
 	_heat.burst.connect(_explode.bind(AIR_BURST))
 	_heat.blasted.connect(_on_blasted)
+	_prepare(EXPLOSION)
+	_prepare(AIR_BURST)
 	_add_player()
 	if with_enemies:
 		for row in FortunLand.ROWS:
@@ -325,8 +327,7 @@ func _jump(by: Vector3) -> void:
 		shot.position += by
 	for child in get_children():
 		if child is PyroluxEffect3D:
-			child.position += by
-			child.reset_physics_interpolation()
+			child.shift(by)
 	var sea := ($Terrain/Sea as TidewaterOcean).get_water_material()
 	if sea != null: # there is none without a screen
 		sea.set_shader_parameter("world_shift", Vector2(fmod(shift.x, RIPPLES * FortunLand.PERIOD.x), shift.z))
@@ -358,10 +359,6 @@ func _on_vehicle_destroyed(vehicle: GroundTarget) -> void:
 	smoke.local_coords = true
 	smoke.global_basis = Basis.IDENTITY
 	_explode(vehicle.position, EXPLOSION)
-
-
-func _explode(at: Vector3, scene: PackedScene) -> void:
-	Pyrolux.spawn(self, scene, at)
 
 
 func _on_downed(aircraft: Aircraft) -> void:

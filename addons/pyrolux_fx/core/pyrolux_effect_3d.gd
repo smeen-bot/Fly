@@ -55,6 +55,8 @@ enum QualitySetting { DEFAULT, LOW, MEDIUM, HIGH }
 ## Cast shadows from the light (costly; off by default).
 @export var light_shadows: bool = false
 
+static var _grid: ImageTexture3D
+
 ## Set by Pyrolux.spawn(): free the node when a one-shot finishes.
 var free_when_done: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -165,6 +167,13 @@ func stop() -> void:
 
 func is_playing() -> bool:
 	return _burst_age >= 0.0 if is_one_shot() else _running
+
+
+## Moves the effect without its flames and smoke streaming after it.
+func shift(by: Vector3) -> void:
+	global_position += by
+	_last_pos += by
+	reset_physics_interpolation()
 
 
 ## Restarts a one-shot effect from the beginning.
@@ -310,6 +319,7 @@ func make_layer(shader: Shader, mesh: Mesh, priority: int = 0) -> ShaderMaterial
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = shader
 	mat.render_priority = priority
+	mat.set_shader_parameter("noise_grid", _noise_grid())
 	mat.set_shader_parameter("seed", seed_value + _layers.size() * 7919)
 	mi.material_override = mat
 	add_child(mi, false, Node.INTERNAL_MODE_BACK)
@@ -317,6 +327,22 @@ func make_layer(shader: Shader, mesh: Mesh, priority: int = 0) -> ShaderMaterial
 	_layers.append(mi)
 	_layer_materials.append(mat)
 	return mat
+
+
+## The random values the shaders make their noise from. Shared by every effect.
+static func _noise_grid() -> ImageTexture3D:
+	if _grid == null:
+		var random := RandomNumberGenerator.new()
+		random.seed = 1
+		var slices: Array[Image] = []
+		for z in 32:
+			var bytes := PackedByteArray()
+			for i in 32 * 32:
+				bytes.append(random.randi() & 255)
+			slices.append(Image.create_from_data(32, 32, false, Image.FORMAT_R8, bytes))
+		_grid = ImageTexture3D.new()
+		_grid.create(Image.FORMAT_R8, 32, 32, 32, false, slices)
+	return _grid
 
 
 func set_layer_enabled(mat: ShaderMaterial, on: bool) -> void:

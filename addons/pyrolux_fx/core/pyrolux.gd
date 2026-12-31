@@ -50,11 +50,11 @@ static func spawn(parent: Node, preset: Variant, position: Variant = null) -> No
 	elif node is PyroluxEffect2D:
 		var e2: PyroluxEffect2D = node
 		e2.free_when_done = true
-	parent.add_child(node)
-	if position is Vector3 and node is Node3D:
+	if position is Vector3 and node is Node3D: # before it enters the tree, or it seems to fly in from the origin
 		var n3: Node3D = node
-		n3.global_position = position
-	elif position is Vector2 and node is Node2D:
+		n3.position = (parent as Node3D).global_transform.affine_inverse() * (position as Vector3) if parent is Node3D else position
+	parent.add_child(node)
+	if position is Vector2 and node is Node2D:
 		var n2: Node2D = node
 		n2.global_position = position
 	if node.has_method(&"trigger"):

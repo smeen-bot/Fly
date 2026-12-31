@@ -45,6 +45,9 @@ const CONTROLS: Array[Dictionary] = [
 	},
 ]
 
+## Seconds within which two explosions in one place count as one.
+const SAME_BLAST := 0.25
+
 ## The player paused, rather than a briefing or the end of a mission.
 var _on_break := false
 
@@ -65,6 +68,26 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and (_on_break or not get_tree().paused):
 		_set_paused(not _on_break)
+
+
+## Shows an explosion, unless one just like it has only just gone off in the same place: a bomb and the vehicle it
+## destroys would otherwise draw two on top of each other.
+func _explode(at: Vector3, scene: PackedScene) -> void:
+	for child in get_children():
+		var other := child as PyroluxExplosion3D
+		if other != null and other.is_playing() and other.scene_file_path == scene.resource_path and other.get_age() < SAME_BLAST \
+				and other.position.distance_to(at) < other.radius:
+			return
+	Pyrolux.spawn(self, scene, at)
+
+
+## Makes an explosion once, unseen and unheard, so that the first real one does not stop the picture.
+func _prepare(scene: PackedScene) -> void:
+	var unseen: PyroluxExplosion3D = scene.instantiate()
+	unseen.amount = 0.0
+	(unseen.get_node("Sound") as AudioStreamPlayer3D).autoplay = false
+	add_child(unseen)
+	unseen.free()
 
 
 ## Starts another sortie like the last.

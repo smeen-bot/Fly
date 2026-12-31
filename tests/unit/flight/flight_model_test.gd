@@ -50,6 +50,29 @@ func test_idle_with_the_nose_up_mushes_down_like_war_thunder() -> void:
 	assert_float(model.velocity.y).is_equal_approx(-13.0, 3.0)
 
 
+func test_a_loaded_pull_matches_war_thunder() -> void:
+	var model := _model(1212.0 / 3.6, 2610.0)
+	model.throttle = FlightModel.MAX_THROTTLE
+	model.load_mass = 2422.0 # the whole ground attack loadout
+	var hardest := 0.0
+	for i in roundi(3.0 / STEP):
+		model.step(STEP, Vector3(Instructor.pull(model, 5.0), 0.0, 0.0))
+		hardest = maxf(hardest, model.g_load)
+	assert_float(hardest).is_equal_approx(9.2, 0.5)
+	assert_float(model.g_load).is_equal_approx(8.9, 0.5)
+
+
+@warning_ignore("unused_parameter")
+func test_fast_rolls_match_war_thunder(indicated: float, height: float, rate: float, test_parameters := [
+	[850.0, 1600.0, 218.0], [950.0, 3450.0, 198.0], [1030.0, 3670.0, 178.0], [1130.0, 3560.0, 174.0],
+]) -> void:
+	var model := _model(1.0, height)
+	model.velocity *= indicated / 3.6 / model.indicated_speed()
+	for i in roundi(1.5 / STEP):
+		model.step(STEP, Vector3(0.0, 0.0, 1.0))
+	assert_float(rad_to_deg(model.rates.z)).is_equal_approx(rate, 20.0)
+
+
 func test_afterburner_breaks_the_sound_barrier() -> void:
 	var model := _model(240.0, 200.0)
 	model.throttle = FlightModel.MAX_THROTTLE

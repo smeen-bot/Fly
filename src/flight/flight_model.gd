@@ -201,7 +201,16 @@ func damping_ratio() -> float:
 
 ## Control power relative to REFERENCE_SPEED: grows with air pressure, then stiffens in a fast dive.
 func control_ratio() -> float:
-	return pressure_ratio() / (1.0 + (velocity.length() / spec.stiff_speed) ** 4)
+	return _stiffened(spec.stiff_speed)
+
+
+## The same for rolling.
+func roll_control_ratio() -> float:
+	return _stiffened(spec.roll_stiff_speed)
+
+
+func _stiffened(stiff_speed: float) -> float:
+	return pressure_ratio() / (1.0 + (velocity.length() / stiff_speed) ** 4)
 
 
 ## Advances the flight by delta seconds. stick is x nose up, y nose right, z roll right, each -1 to 1.
@@ -355,7 +364,7 @@ func _rotate(delta: float, stick: Vector3, push: Vector2) -> void:
 	var turn := Vector3(
 			control * spec.elevator * stick.x - pressure * spec.pitch_stability * steadiness.x * sin(alpha),
 			control * spec.rudder * stick.y + pressure * spec.yaw_stability * steadiness.y * sin(beta) + push.y,
-			control * spec.aileron * stick.z * (1.0 - 0.7 * stall) - pressure * SLIP_ROLL * beta + push.x)
+			roll_control_ratio() * spec.aileron * stick.z * (1.0 - 0.7 * stall) - pressure * SLIP_ROLL * beta + push.x)
 	# Wing sections lose their damping as they stall. A wing in one piece has to be told.
 	var roll_damping := spec.roll_damping * (1.0 - 0.8 * stall if spec.wing_sections.is_empty() else 1.0)
 	turn -= damping * rates * Vector3(spec.pitch_damping, spec.yaw_damping, roll_damping)

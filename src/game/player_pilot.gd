@@ -10,6 +10,9 @@ signal cockpit_view_changed(on: bool)
 
 ## Nose rate in radians per second asked for by the pitch keys: more than the limits ever allow.
 const FULL_PULL := 5.0
+## How fast a held pitch key builds up to that, in radians per second squared at REFERENCE_SPEED. It falls with the cube of speed.
+## Both fitted to War Thunder's pulls from 690 to 1150 km/h indicated (tools/flight_recorder). Pushing the same way is a guess.
+const PULL_BUILD_UP := 1.4
 ## Metres within which the F-16AM warns of a missile. Estimate.
 const WARNING_RANGE := 5000.0
 ## Share of the pod's picture around its cross in which it picks up a target, and the degrees when not looking through it.
@@ -77,6 +80,8 @@ var _lag := Vector3.ZERO
 var _zoomed := false
 ## Q or E was pressed with Left Alt, so it does not steer until it is let go.
 var _yaw_taken := false
+## The nose rate the held pitch key asks for now.
+var _pull := 0.0
 ## Radians the head is turned to the left and up, and metres it has sunk.
 var _turned := Vector2.ZERO
 var _sink := 0.0
@@ -353,8 +358,12 @@ func fly(delta: float) -> void:
 	var model := aircraft.model
 	model.braking = model.throttle == 0.0 and Input.is_action_pressed("throttle_down")
 	var pitch := Input.get_axis("pitch_down", "pitch_up")
+	if pitch * _pull <= 0.0: # let go of, or the other way
+		_pull = 0.0
 	if pitch != 0.0:
-		pitch = Instructor.pull(aircraft.model, pitch * FULL_PULL)
+		var build_up := PULL_BUILD_UP * (AircraftSpec.REFERENCE_SPEED / maxf(model.velocity.length(), 30.0)) ** 3
+		_pull = move_toward(_pull, pitch * FULL_PULL, build_up * delta)
+		pitch = Instructor.pull(model, _pull)
 	var yaw := Input.get_axis("yaw_left", "yaw_right")
 	_yaw_taken = yaw != 0.0 and (_yaw_taken or Input.is_action_pressed("combo"))
 	if _yaw_taken:
@@ -367,7 +376,7 @@ func fly(delta: float) -> void:
 		aircraft.pod.follow(-model.basis.z)
 		if not pod_view:
 			aircraft.pod.snap = AIM_SNAP
-	var steered := Instructor.taxi(model, -aim.z) if model.on_wheels() else Instructor.steer(model, -aim.z, true)
+	var steered := Instructor.taxi(model, -aim.z) if model.on_wheels() else Instructor.steer(model, -aim.z, true, pitch != 0.0)
 	aircraft.stick = blend(steered, Vector3(
 			pitch,
 			yaw,

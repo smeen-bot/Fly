@@ -110,6 +110,8 @@ const GEAR_CATCHES := 0.5
 @export var aileron: float = 14.0
 ## Speed in m/s at which air pressure has halved what the pilot can move the controls.
 @export var stiff_speed: float = 400.0
+## The same for rolling. Fitted to War Thunder's rolls at 850 to 1130 km/h indicated, recorded on 2026-12-30.
+@export var roll_stiff_speed: float = 333.0
 @export var pitch_stability: float = 6.0
 @export var yaw_stability: float = 6.0
 @export var pitch_damping: float = 3.0
@@ -127,6 +129,7 @@ const GEAR_CATCHES := 0.5
 @export var torn_drag: float = 0.06
 
 @export_group("Instructor limits")
+## At the mass above. Heavier, it pulls less, so that the wing carries no more: War Thunder's does the same.
 @export var max_g: float = 11.5
 @export var min_g: float = -3.0
 ## Kept below stall_alpha. Running out of speed in a climb can still stall the aircraft.

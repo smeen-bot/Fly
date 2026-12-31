@@ -30,7 +30,8 @@ const TAXI_GAIN := 3.0
 ## Stick for this moment (x nose up, y nose right, z roll right) to bring the nose to the unit vector aim.
 ## smooth is for the player: the nose trails the aim, small aim errors are left to the rudder and wider ones bank
 ## gradually. It tracks a turning target less tightly.
-static func steer(model: FlightModel, aim: Vector3, smooth := false) -> Vector3:
+## coordinated leaves the aim out of the rudder, which then only keeps sideslip away: for when a key does the pulling.
+static func steer(model: FlightModel, aim: Vector3, smooth := false, coordinated := false) -> Vector3:
 	var spec := model.spec
 	var speed := maxf(model.velocity.length(), 30.0)
 	var control := maxf(model.control_ratio(), 0.02)
@@ -56,7 +57,7 @@ static func steer(model: FlightModel, aim: Vector3, smooth := false) -> Vector3:
 	var roll_rate := roll_error * ROLL_GAIN * minf(Vector2(want.x, want.y).length() / 8.0, 1.0)
 	var roll := (roll_rate * spec.roll_damping * damping + RATE_GAIN * (roll_rate - model.rates.z)
 			+ model.pressure_ratio() * FlightModel.SLIP_ROLL * model.beta) \
-			/ (control * spec.aileron)
+			/ (maxf(model.roll_control_ratio(), 0.02) * spec.aileron)
 
 	# Pitch: turn the nose at a rate that shrinks with the error.
 	var pitch_rate := atan2(local.y, -local.z) * (SMOOTH_GAIN if smooth else PITCH_GAIN)
@@ -66,7 +67,7 @@ static func steer(model: FlightModel, aim: Vector3, smooth := false) -> Vector3:
 
 	# Rudder: roll around the flight path instead of the nose, so no sideslip builds up in a turn.
 	# A small aim error is all the rudder's: it holds the nose there against the sideslip.
-	var small := 1.0 - (smoothstep(BANK_START, BANK_FULL, error) if smooth else large)
+	var small := 0.0 if coordinated else 1.0 - (smoothstep(BANK_START, BANK_FULL, error) if smooth else large)
 	var side_pull := -FlightModel.GRAVITY * model.basis.x.y / speed
 	var yaw_rate := model.rates.z * tan(clampf(model.alpha, -0.5, 0.5)) + side_pull + SLIP_GAIN * model.beta * (1.0 - small) \
 			+ atan2(local.x, -local.z) * (SMOOTH_GAIN if smooth else RUDDER_GAIN) * small
@@ -94,7 +95,8 @@ static func pull(model: FlightModel, pitch_rate: float) -> float:
 			* spec.wing_area * spec.lift_slope / (model.mass() * FlightModel.GRAVITY)
 	var zero_lift := model.zero_lift()
 	var limit := deg_to_rad(spec.max_alpha)
-	var highest := minf(spec.max_g / g_per_radian + zero_lift, limit)
+	var max_g := spec.max_g * minf(spec.mass / model.mass(), 1.0)
+	var highest := minf(max_g / g_per_radian + zero_lift, limit)
 	var lowest := maxf(spec.min_g / g_per_radian + zero_lift, -limit)
 	# At this rate the angle of attack stays as it is; faster raises it towards the limit.
 	# Rolling turns sideslip into angle of attack, which the last term makes up for.

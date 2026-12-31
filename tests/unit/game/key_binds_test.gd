@@ -20,7 +20,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
-	for key: Key in [KEY_Q, KEY_E, KEY_X, KEY_F, KEY_G, KEY_T, KEY_V, KEY_Z, KEY_R, KEY_1, KEY_3, KEY_4, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ALT, KEY_CTRL, KEY_2, KEY_0, KEY_9, KEY_KP_0, KEY_KP_9]:
+	for key: Key in [KEY_S, KEY_Q, KEY_E, KEY_X, KEY_F, KEY_G, KEY_T, KEY_V, KEY_Z, KEY_R, KEY_1, KEY_3, KEY_4, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ALT, KEY_CTRL, KEY_2, KEY_0, KEY_9, KEY_KP_0, KEY_KP_9]:
 		_key(key, false)
 	_middle_button(false)
 
@@ -80,6 +80,37 @@ func test_middle_button_places_the_point_of_interest_and_left_alt_removes_it() -
 	assert_bool(_plane.interest.is_finite()).is_false()
 	_pilot.fly(STEP)
 	assert_vector(_plane.pod.look).is_equal(-_plane.model.basis.z)
+
+
+## Seconds S takes from 2 to 8 g, as recorded in War Thunder with the full ground attack load, or clean.
+@warning_ignore("unused_parameter")
+func test_s_builds_up_g_like_war_thunder(indicated: float, height: float, load_mass: float, seconds: float, test_parameters := [
+	[693.0, 632.0, 0.0, 0.52], [872.0, 685.0, 2422.0, 0.68], [985.0, 2242.0, 2422.0, 0.73],
+	[1066.0, 2608.0, 2422.0, 0.84], [1155.0, 2501.0, 2422.0, 1.09],
+]) -> void:
+	var model := _plane.model
+	model.load_mass = load_mass
+	model.throttle = FlightModel.MAX_THROTTLE
+	for time_round: int in 2: # letting go starts it afresh
+		model.position.y = height
+		model.basis = Basis.IDENTITY
+		model.rates = Vector3.ZERO
+		model.velocity = Vector3.FORWARD
+		for i in roundi(2.0 / STEP):
+			model.velocity = model.velocity.normalized() * indicated / 3.6 * sqrt(FlightModel.SEA_LEVEL_DENSITY / model.density())
+			model.step(STEP, Instructor.steer(model, Vector3.FORWARD))
+		_key(KEY_S, true)
+		var from := 0.0
+		var time := 0.0
+		while model.g_load < 8.0 and time < 3.0:
+			_pilot.fly(STEP)
+			model.step(STEP, _plane.stick)
+			time += STEP
+			if model.g_load < 2.0:
+				from = time
+		_key(KEY_S, false)
+		_pilot.fly(STEP)
+		assert_float(time - from).is_equal_approx(seconds, 0.15)
 
 
 func test_v_opens_the_pod_and_left_alt_v_the_cockpit() -> void:

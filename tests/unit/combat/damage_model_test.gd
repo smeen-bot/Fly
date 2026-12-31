@@ -108,6 +108,24 @@ func test_a_sound_wing_holds_hard_turns_with_rolls(kmh: float, load_mass: float,
 	assert_float(_damage.condition()).is_equal(1.0)
 
 
+## As the player flies it in the Fortun valley: S held and A and D swapped, with the aim circle off to the side.
+func test_a_loaded_wing_holds_rolling_pulls_at_any_speed(kmh: float, _test_parameters := [
+		[900.0], [1000.0], [1100.0], [1200.0], [1300.0], [1400.0], [1500.0]]) -> void:
+	for degrees: float in [30.0, 60.0, 90.0]:
+		for swap: int in [30, 60]:
+			before_test()
+			_model.position.y = 300.0
+			_model.velocity = Vector3.FORWARD * kmh / 3.6
+			_model.throttle = FlightModel.MAX_THROTTLE
+			_model.load_mass = 2422.0
+			var aim := Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(degrees))
+			for i in roundi(6.0 / STEP):
+				var keys := Vector3(Instructor.pull(_model, 5.0), 0.0, 1.0 if (i / swap) % 2 == 0 else -1.0)
+				_model.step(STEP, PlayerPilot.blend(Instructor.steer(_model, aim, true, true), keys))
+				_damage.step(STEP)
+			assert_float(_damage.condition()).is_equal(1.0)
+
+
 func test_the_g_limit_holds_while_rolling_with_sideslip() -> void:
 	_model.position.y = 1500.0
 	_model.velocity = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(-4.0)) * 1200.0 / 3.6

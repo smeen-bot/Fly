@@ -18,6 +18,7 @@ spool_time = 3.0
 elevator = 2.0
 rudder = 1.0
 aileron = 2.5
+roll_stiff_speed = 400.0
 max_g = 2.0
 min_g = 0.0
 max_alpha = 12.0

@@ -56,6 +56,9 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   - The targets (`src/game/ground_targets.tscn`) stand on open fields east of the city.
 - Mouse aim: the mouse moves an aim circle, and the Instructor (`src/flight/instructor.gd`) flies the nose to it.
   It works like the F-16's flight computer: it holds 11.5 g and 25 degrees angle of attack, for the keyboard too.
+  Heavier than the recorded jet it pulls less, so that the wing carries no more: about 9.2 g with the full ground attack load, as in War Thunder.
+  A held pitch key builds the pull up over 0.5 to 1 s, slower at higher speed, as recorded in War Thunder. The mouse does not wait.
+  While a key pitches, the rudder only keeps sideslip away instead of following the aim circle.
 - Flight model (`src/flight/flight_model.gd`): lift, induced drag, a transonic drag rise, stall with wing drop,
   dry and afterburner thrust, thinner air with height, controls that stiffen at high speed.
 - F-16AM damage, modelled on War Thunder's (`src/combat/damage_model.gd`, `damage_spec.gd`; the parts are in `src/aircraft/f16am_damage.tres`).
@@ -65,8 +68,8 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     A dead engine does not count: it can glide to the runway and is repaired there.
   - Wing sections lose lift and gain drag, so the jet rolls to the hurt side. A cut spar holds a fifth of its strength, so pulling hard breaks
     the wing. A sound wing holds 740 kN, more than the flight computer asks for, but breaks beyond 1555 km/h indicated.
-    Rolling adds nothing to that load, since the ailerons cancel it. With the full ground attack load, full pull and hard rolls on the keys
-    above 1200 km/h can still overshoot the g limit enough to break a wing.
+    Rolling adds nothing to that load, since the ailerons cancel it. Full pull and hard rolls on the keys do not break a sound wing at 900 to
+    1500 km/h, with or without the full ground attack load.
   - Tanks leak, seal themselves and burn. After 5 s a fire may go out, ten times as easily above 622 km/h indicated as below 578.
   - The engine loses power and oil, and seizes about 2 minutes after an oil leak starts. Below 60% power it cannot light the afterburner.
   - Dead controls leave the stick dead. A dead gun does not fire, a dead radar shows nothing and hides ranges and lead marks, a dead warning system hides missiles.
@@ -237,7 +240,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 
 - Aircraft: `src/aircraft/f16am.tres` and `mig29.tres`. Defaults in `src/flight/aircraft_spec.gd` are the F-16AM.
   Mass, lift, drag, thrust, g limit and roll rate are fitted to War Thunder's F-16AM, from flights Andrew recorded
-  with `Record War Thunder flight.bat`. So it pulls 11.5 g, not the real jet's 9. The unit tests hold it to those flights.
+  with `Record War Thunder flight.bat`: clean on 2026-12-22, and with the full ground attack load at 900 to 1150 km/h indicated on 2026-12-30. So it pulls 11.5 g, not the real jet's 9. The unit tests hold it to those flights.
   Level top speed with afterburner was not recorded. The MiG-29 is estimated.
 - Missiles: `src/combat/aim9m.tres` and `r73.tres`. The defaults in `missile_spec.gd` are the AIM-9M, from War Thunder's
   own figures; its comments mark the estimates. The number carried is the number of missiles under `Pylons` in the

@@ -12,6 +12,7 @@ idle_thrust = 5000.0
 dry_thrust = 90000.0
 afterburner_thrust = 146000.0
 aileron = 10.5
+roll_stiff_speed = 400.0
 max_g = 6.0
 max_alpha = 20.0
 rounds_per_second = 25.0

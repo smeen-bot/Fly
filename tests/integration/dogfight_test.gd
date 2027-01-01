@@ -13,7 +13,7 @@ class CruisePilot:
 
 func after_test() -> void:
 	Dogfight.from_runway = true
-	Dogfight.ground_attack = false
+	Loadout.current = Loadout.AIR_TO_AIR.duplicate()
 
 
 func test_starts_parked_on_the_runway_with_the_enemies_25_km_away() -> void:
@@ -128,7 +128,7 @@ func test_r_does_not_restart_and_with_left_alt_is_the_radar() -> void:
 
 func test_ground_attack_sortie_has_targets_standing_on_the_ground_and_a_pod_view() -> void:
 	Dogfight.from_runway = false
-	Dogfight.ground_attack = true
+	Loadout.current = Loadout.GROUND_ATTACK.duplicate()
 	var sortie: Dogfight = auto_free(load("res://src/game/dogfight.tscn").instantiate())
 	add_child(sortie)
 	var heat: HeatField = sortie.get_node("HeatField")

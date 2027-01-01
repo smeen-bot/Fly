@@ -10,16 +10,13 @@ const ENEMY := preload("res://src/aircraft/mig29.tscn")
 const EXPLOSION := preload("res://src/combat/explosion.tscn")
 const AIR_BURST := preload("res://src/combat/air_burst.tscn")
 const GROUND_TARGETS := preload("res://src/game/ground_targets.tscn")
-const GROUND_ATTACK := preload("res://src/aircraft/f16am_ground_attack.tscn")
 
-## How the next sandbox sortie starts. Static, like the four below, so that it survives reloading the scene.
+## How the next sandbox sortie starts. Static, like the three below, so that it survives reloading the scene.
 static var from_runway := true
 ## True to fly the Scramble mission, false for the sandbox.
 static var scrambling := false
-## True to fly the Hold the Line mission, which always carries the ground attack loadout.
+## True to fly the Hold the Line mission.
 static var holding := false
-## True to carry the ground attack loadout, false for four radar and two heat-seeking missiles.
-static var ground_attack := false
 ## The briefing was read, so flying again skips it.
 static var briefed := false
 
@@ -66,7 +63,7 @@ func _ready() -> void:
 		start = Airbase.runway_start()
 		enemy_start = Transform3D(Basis.looking_at(Vector3.RIGHT),
 				Vector3(start.origin.x - runway_enemy_distance, start_height, start.origin.z))
-	player = spawn(PLAYER, 0, start, 0.0 if on_runway else start_speed, GROUND_ATTACK if ground_attack or holding else null)
+	player = spawn(PLAYER, 0, start, 0.0 if on_runway else start_speed, Loadout.build(Loadout.current))
 	player.stranded.connect(_on_stranded)
 	player.rearmed.connect(_on_rearmed)
 	_pilot.take(player)
@@ -162,7 +159,7 @@ func _on_mission_ended(won: bool) -> void:
 
 
 ## Adds an aircraft to the sortie, flying at speed in m/s, or parked at 0. stores replace what it normally carries.
-func spawn(scene: PackedScene, team: int, at: Transform3D, speed: float, stores: PackedScene = null) -> Aircraft:
+func spawn(scene: PackedScene, team: int, at: Transform3D, speed: float, stores: Node3D = null) -> Aircraft:
 	var aircraft: Aircraft = scene.instantiate()
 	if stores != null:
 		aircraft.fit(stores)

@@ -39,6 +39,7 @@ func _leave(from: Node3D, field: HeatField, at: Transform3D) -> void:
 	shooter = from
 	_field = field
 	transform = at
+	show() # rockets are hidden inside their pod until then
 	reset_physics_interpolation()
 	set_physics_process(true)
 	if spec.burn_time > 0.0:
@@ -75,11 +76,16 @@ func _fly(delta: float, forward: Vector3) -> void:
 	if age > spec.guidance_delay and _guided():
 		pull = _pull() + Vector3.UP * FlightModel.GRAVITY
 		pull = pull.slide(forward).limit_length(limit)
-	var push := _thrust() - pressure * spec.drag_area()
+	var push := _thrust() - pressure * _drag_area()
 	push -= mass * pull.length() * sin(deg_to_rad(spec.max_alpha)) * pull.length() / maxf(limit, 0.1)
 	velocity += (forward * push / mass + pull + Vector3.DOWN * FlightModel.GRAVITY) * delta
 	velocity = velocity.limit_length(spec.max_mach * FlightModel.SPEED_OF_SOUND)
 	position += velocity * delta
+
+
+## Drag area in square metres now.
+func _drag_area() -> float:
+	return spec.drag_area()
 
 
 ## Newtons its motor gives now.

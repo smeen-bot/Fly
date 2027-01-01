@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 
 const F16 := preload("res://src/aircraft/f16am.tscn")
 const MIG := preload("res://src/aircraft/mig29.tscn")
-const GROUND_ATTACK := preload("res://src/aircraft/f16am_ground_attack.tscn")
+const GROUND_ATTACK := Loadout.GROUND_ATTACK
 const SPEC := preload("res://src/aircraft/f16am.tres")
 const STEP := 1.0 / 60.0
 ## Metres the drawn jet may be below the ground: the contact points follow its outline this closely.
@@ -26,10 +26,10 @@ func after() -> void:
 
 
 ## Above the runway, or aside metres to its right, with the lowest wheel or belly this high, in degrees nose up and right bank.
-func _jet(pitch: float, bank: float, sink: float, gear: float, speed := 75.0, aside := 0.0, stores: PackedScene = null) -> Aircraft:
+func _jet(pitch: float, bank: float, sink: float, gear: float, speed := 75.0, aside := 0.0, stores := {}) -> Aircraft:
 	var jet: Aircraft = auto_free(F16.instantiate())
-	if stores != null:
-		jet.fit(stores)
+	if not stores.is_empty():
+		jet.fit(Loadout.build(stores))
 	jet.terrain = _terrain
 	var level := Airbase.frame().translated_local(Vector3(aside, 2.45 if gear > 0.0 else 2.0, 900.0))
 	jet.launch(level.rotated_local(Vector3.RIGHT, deg_to_rad(pitch)).rotated_local(Vector3.BACK, -deg_to_rad(bank)), speed)
@@ -160,8 +160,8 @@ func test_a_hard_wingtip_strike_breaks_the_tip_and_a_soft_one_does_not() -> void
 		assert_str(damage.lost).is_empty()
 
 
-func test_a_gentle_belly_landing_on_grass_ends_in_a_damaged_jet_and_a_living_pilot(gear: float, stores: PackedScene,
-		_test_parameters := [[0.0, null], [0.4, null], [0.0, GROUND_ATTACK]]) -> void:
+func test_a_gentle_belly_landing_on_grass_ends_in_a_damaged_jet_and_a_living_pilot(gear: float, stores: Dictionary,
+		_test_parameters := [[0.0, {}], [0.4, {}], [0.0, GROUND_ATTACK]]) -> void:
 	var jet := _jet(6.0, 0.0, 1.5, gear, 75.0, 60.0, stores)
 	var ends := [0]
 	jet.stranded.connect(func(_jet: Aircraft) -> void: ends[0] += 1)
@@ -180,8 +180,8 @@ func test_a_gentle_belly_landing_on_grass_ends_in_a_damaged_jet_and_a_living_pil
 	assert_bool(jet.model.gear_down).is_false()
 
 
-func test_a_belly_landing_on_the_runway_is_repaired_and_rearmed(gear: float, stores: PackedScene,
-		_test_parameters := [[0.0, null], [0.4, null], [0.0, GROUND_ATTACK]]) -> void:
+func test_a_belly_landing_on_the_runway_is_repaired_and_rearmed(gear: float, stores: Dictionary,
+		_test_parameters := [[0.0, {}], [0.4, {}], [0.0, GROUND_ATTACK]]) -> void:
 	for dice in 5:
 		var jet := _jet(6.0, 0.0, 1.5, gear, 75.0, 0.0, stores)
 		jet.damage_model.rng.seed = dice

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Builds the MiG-29, Tu-95MS, weapon, pod and ground target meshes in assets/models from the measurements below.
-## Run: Godot --headless --path . -s res://tools/models/build.gd   (add "-- airbase" for only the airbase's buildings)
+## Run: Godot --headless --path . -s res://tools/models/build.gd   (add "-- airbase" for only the airbase's buildings, "-- stores" for only _stores())
 ## Shapes were measured by eye from drawings and photos on Wikimedia Commons (the MiG-29, Tu-95MS and AA-11 line drawings,
 ## and a photo of an AIM-9M); no one else's model or texture is used. The newer vehicles (from the BMP-2MD
 ## to the NASAMS) were shaped from published sizes and memory of their looks, not from drawings. The nose points to -z. The MiG-29's paint
@@ -29,6 +29,10 @@ var _uv := _mig_uv
 
 
 func _init() -> void:
+	if "stores" in OS.get_cmdline_user_args():
+		_stores()
+		quit()
+		return
 	_airbase()
 	if "airbase" in OS.get_cmdline_user_args():
 		quit()
@@ -46,6 +50,7 @@ func _init() -> void:
 	_targeting_pod()
 	_pylon()
 	_triple_rack()
+	_stores()
 	_tank()
 	_ifv("ifv", Color("#666a50"))
 	_ifv("bmp2md", Color("#4b5740"))
@@ -524,6 +529,199 @@ func _triple_rack() -> void:
 	_add("detail", _block(Vector3(-0.04, -0.56, -0.9), Vector3(0.04, -0.46, 0.9)), grey)
 	_add("detail", _block(Vector3(-0.035, -0.47, -0.5), Vector3(0.035, -0.26, 0.5)), grey.darkened(0.2))
 	_save("triple_rack", {"detail": _vertex_paint(0.1, 0.5)})
+
+
+# --- The other bombs, rockets, racks and tanks. Lengths and calibres are published ones, the rest is by eye. The origin is in the middle. ---
+
+const OLIVE := Color("#5b5f4a")
+const KIT := Color("#8b9196")
+
+func _stores() -> void:
+	_slick("mk82", 2.21, 0.1365)
+	_slick("mk82_snakeye", 2.27, 0.1365, true)
+	_slick("mk84", 3.28, 0.2285)
+	_slick("mk84_air", 3.28, 0.2285, true)
+	_jdam("gbu38", 2.35, 0.1365)
+	_jdam("gbu31", 3.88, 0.2285)
+	_jdam("gbu54", 2.45, 0.1365, true)
+	_jdam("gbu62_laser", 2.48, 0.1365, true, true)
+	_jdam("gbu64", 3.9, 0.2285, false, true)
+	_paveway("gbu12", 3.33, 0.1365, 0.36)
+	_paveway("gbu24", 4.32, 0.2285, 0.62)
+	_dispenser("cbu87", 2.32, 0.199, Color("#6a6d58"))
+	_dispenser("bl755", 2.45, 0.2095, Color("#4f5a45"))
+	_blu27()
+	_gbu39()
+	_agm119()
+	_rocket("hydra70", 1.57, Color("#6b6f5a"))
+	_rocket("mighty_mouse", 1.22, Color("#8a8f94"))
+	_rocket_pod("rocket_pod", 1.65, 1)
+	_rocket_pod("rocket_pod_x3", 1.5, 3)
+	_rack("twin_rack", 0.14)
+	_rack("six_rack", 0.0)
+	_flare_pylon()
+	_centre_tank()
+	_wings("gbu64_wings", 0.1, 0.26, 1.5, 0.3)
+	_wings("gbu39_wings", 0.03, 0.1, 0.72, 0.1)
+
+
+## The body of a general-purpose bomb, as [z behind the nose, radius], up to where the tail begins.
+func _bomb_body(at: Vector3, length: float, r: float) -> void:
+	_add("detail", _turn(at, [[0.0, 0.0], [0.0, r * 0.2], [length * 0.03, r * 0.26], [length * 0.13, r * 0.7], [length * 0.25, r * 0.95],
+			[length * 0.34, r], [length * 0.55, r], [length * 0.72, r * 0.84]], 20), OLIVE)
+	_add("detail", _turn(at, [[length * 0.13, r * 0.7], [length * 0.13, r * 0.72], [length * 0.155, r * 0.78], [length * 0.155, r * 0.76]], 20), Color("#b99a2e")) # live bomb
+
+
+## An unguided bomb. braked has the longer, boxier tail that opens to slow it.
+func _slick(file: String, length: float, r: float, braked := false) -> void:
+	var at := Vector3(0, 0, length * -0.5)
+	_bomb_body(at, length, r)
+	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.97, r * (0.6 if braked else 0.35)], [length, 0.0]], 20), OLIVE.darkened(0.1))
+	for i in 4:
+		_add("detail", _fin(i, at, [[r * 0.4, length * 0.8, length * 0.98, 0.014], [r * 1.35, length * 0.87, length * 0.98, 0.008]]), OLIVE.darkened(0.15))
+		if braked: # the folded petals
+			_add("detail", _fin(i, at, [[r * 0.6, length * 0.7, length * 0.96, r * 0.5], [r * 0.85, length * 0.74, length * 0.96, r * 0.4]]), KIT.darkened(0.3))
+	_save(file, {"detail": _vertex_paint(0.0, 0.7)})
+
+
+## A satellite-guided bomb: strakes on the body and a steering tail. Some have a laser eye in the nose or a folded wing on the back.
+func _jdam(file: String, length: float, r: float, laser := false, winged := false) -> void:
+	var at := Vector3(0, 0, length * -0.5)
+	_bomb_body(at, length, r)
+	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.98, r * 0.62], [length, 0.0]], 20), KIT)
+	if laser:
+		_add("detail", _turn(at, [[-0.06, 0.0], [-0.04, r * 0.24], [0.0, r * 0.34], [length * 0.06, r * 0.46]], 16), Color("#1d2a2c"))
+	if winged:
+		_add("detail", _block(Vector3(r * -0.55, r * 0.8, length * -0.24), Vector3(r * 0.55, r * 1.28, length * 0.24)), KIT)
+	for i in 4:
+		_add("detail", _fin(i, at, [[r * 0.9, length * 0.28, length * 0.56, 0.012], [r * 1.2, length * 0.33, length * 0.56, 0.006]]), KIT.darkened(0.15))
+		_add("detail", _fin(i, at, [[r * 0.5, length * 0.83, length * 0.98, 0.014], [r * 1.8, length * 0.88, length * 0.98, 0.008]]), KIT)
+	_save(file, {"detail": _vertex_paint(0.0, 0.65)})
+
+
+## A laser-guided bomb: an eye on a long neck with small fins, and big wings at the back.
+func _paveway(file: String, length: float, r: float, span: float) -> void:
+	var at := Vector3(0, 0, length * -0.5)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.02, 0.035], [0.12, 0.05], [0.14, 0.085], [0.2, 0.085]], 16), Color("#1d2a2c"))
+	_add("detail", _turn(at, [[0.2, 0.06], [0.3, r * 0.6], [length * 0.25, r * 0.62], [length * 0.27, r * 0.8]], 20), KIT.darkened(0.25))
+	_add("detail", _turn(at, [[length * 0.27, r * 0.8], [length * 0.34, r], [length * 0.62, r], [length * 0.78, r * 0.85]], 20), OLIVE)
+	_add("detail", _turn(at, [[length * 0.78, r * 0.85], [length * 0.99, r * 0.72], [length, 0.0]], 20), OLIVE.darkened(0.15))
+	for i in 4:
+		_add("detail", _fin(i, at, [[r * 0.5, length * 0.15, length * 0.24, 0.012], [r * 1.5, length * 0.18, length * 0.24, 0.006]]), KIT.darkened(0.2))
+		_add("detail", _fin(i, at, [[r * 0.6, length * 0.8, length * 0.98, 0.014], [span, length * 0.89, length * 0.98, 0.008]]), OLIVE.darkened(0.2))
+	_save(file, {"detail": _vertex_paint(0.0, 0.7)})
+
+
+## A bomb full of bomblets: a blunt cylinder with seams where it splits.
+func _dispenser(file: String, length: float, r: float, colour: Color) -> void:
+	var at := Vector3(0, 0, length * -0.5)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.02, r * 0.45], [length * 0.09, r * 0.85], [length * 0.16, r], [length * 0.76, r], [length * 0.97, r * 0.5], [length, 0.0]], 24), colour)
+	for seam: float in [0.17, 0.46, 0.75]:
+		_add("detail", _turn(at, [[length * seam, r], [length * seam, r + 0.002], [length * seam + 0.02, r + 0.002], [length * seam + 0.02, r]], 24), DARK)
+	for i in 4:
+		_add("detail", _fin(i, at, [[r * 0.5, length * 0.78, length * 0.98, 0.014], [r * 1.5, length * 0.86, length * 0.98, 0.008]]), colour.darkened(0.2))
+	_save(file, {"detail": _vertex_paint(0.0, 0.7)})
+
+
+## The fire bomb: a thin-walled tank without fins.
+func _blu27() -> void:
+	_add("detail", _turn(Vector3(0, 0, -1.88), [[0.0, 0.0], [0.05, 0.05], [0.4, 0.14], [0.95, 0.215], [1.4, 0.235], [2.4, 0.235], [3.1, 0.17], [3.6, 0.07], [3.76, 0.0]], 24), Color("#a2a8ab"))
+	for seam: float in [-0.5, 0.52]:
+		_add("detail", _turn(Vector3(0, 0, seam), [[0.0, 0.235], [0.0, 0.238], [0.03, 0.238], [0.03, 0.235]], 24), Color("#7d3d31"))
+	_save("blu27", {"detail": _vertex_paint(0.2, 0.5)})
+
+
+func _gbu39() -> void:
+	const R := 0.09
+	var at := Vector3(0, 0, -0.9)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.18, 0.045], [0.4, 0.08], [0.55, R], [1.6, R], [1.78, 0.06], [1.8, 0.0]], 16), KIT)
+	_add("detail", _block(Vector3(-0.07, 0.06, -0.45), Vector3(0.07, 0.12, 0.5)), KIT.darkened(0.15))
+	for i in 4:
+		_add("detail", _fin(i, at, [[0.05, 1.55, 1.78, 0.01], [0.17, 1.65, 1.78, 0.006]]), KIT.darkened(0.2))
+	_save("gbu39", {"detail": _vertex_paint(0.0, 0.6)})
+
+
+## Norway's own anti-ship missile, which also hits vehicles here.
+func _agm119() -> void:
+	const R := 0.14
+	var at := Vector3(0, 0, -1.6)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.03, 0.06], [0.1, 0.09]], 20), Color("#1c1a22"))
+	_add("detail", _turn(at, [[0.1, 0.09], [0.28, 0.125], [0.5, R], [3.05, R], [3.2, 0.11], [3.2, 0.07], [3.1, 0.0]], 20), Color("#9aa1a5"))
+	for i in 4:
+		_add("detail", _fin(i, at, [[0.12, 0.72, 1.0, 0.016], [0.29, 0.88, 1.0, 0.008]]), Color("#7c8388"))
+		_add("detail", _fin(i, at, [[0.12, 2.0, 2.95, 0.022], [0.5, 2.55, 2.95, 0.01]]), Color("#7c8388"))
+	_save("agm119", {"detail": _vertex_paint(0.0, 0.6)})
+
+
+func _rocket(file: String, length: float, colour: Color) -> void:
+	var at := Vector3(0, 0, length * -0.5)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.06, 0.02], [0.2, 0.035], [length, 0.035], [length, 0.0]], 10), colour)
+	for i in 4:
+		_add("detail", _fin(i, at, [[0.03, length - 0.14, length, 0.006], [0.1, length - 0.08, length, 0.004]]), DARK)
+	_save(file, {"detail": _vertex_paint(0.0, 0.6)})
+
+
+## A tube for 19 rockets, hanging with its top at the origin, or three of them on a triple rack.
+func _rocket_pod(file: String, length: float, tubes: int) -> void:
+	const R := 0.2
+	var pale := Color("#a9afb2")
+	for middle: Vector3 in [Vector3(0, -R, 0)] if tubes == 1 else [Vector3(0, -0.72, 0), Vector3(-0.4, -0.2, 0), Vector3(0.4, -0.2, 0)]:
+		var at := middle + Vector3(0, 0, length * -0.5)
+		_add("detail", _turn(at, [[0.0, R * 0.9], [0.05, R], [length - 0.05, R], [length, R * 0.9]], 24), pale)
+		for end: Array in [[0.02, 0.0], [length - 0.02, PI]]:
+			var face := _turn(Vector3.ZERO, [[0.0, 0.0], [0.0, R * 0.93]], 24)
+			_add("detail", Transform3D(Basis(Vector3.UP, end[1]), at + Vector3(0, 0, end[0])) * face, pale.darkened(0.45))
+		for i in 19: # the mouths: one, six round it, twelve round those
+			var ring := 0 if i == 0 else 1 if i < 7 else 2
+			var round_it := 0.0 if ring == 0 else TAU * (i - 1) / 6.0 if ring == 1 else TAU * (i - 7) / 12.0
+			var off := Vector3(cos(round_it), sin(round_it), 0.0) * ring * 0.078
+			_add("detail", _turn(at + off, [[0.012, 0.0], [0.012, 0.032]], 10), DARK)
+	_save(file, {"detail": _vertex_paint(0.1, 0.5)})
+
+
+## A beam under the pylon's foot, at the origin: side by side for two or four bombs, or long for six.
+func _rack(file: String, arm: float) -> void:
+	var grey := Color("#868d94")
+	var half := 0.75 if arm > 0.0 else 2.1
+	_add("detail", _loft([_ring(-half, 0.0, 0.03, -0.07, -0.13, 3.0, 16), _ring(-half + 0.25, 0.0, 0.08, 0.02, -0.17, 3.0, 16),
+			_ring(half - 0.2, 0.0, 0.08, 0.02, -0.17, 3.0, 16), _ring(half, 0.0, 0.03, -0.07, -0.13, 3.0, 16)]), grey)
+	for z: float in [-0.35, 0.35] if arm > 0.0 else [-1.5, -0.8, 0.8, 1.5]:
+		_add("detail", _block(Vector3(-0.28, -0.12, z - 0.05), Vector3(0.28, -0.05, z + 0.05)), grey.darkened(0.2))
+		if arm == 0.0:
+			_add("detail", _block(Vector3(-0.035, -0.32, z - 0.05), Vector3(0.035, -0.15, z + 0.05)), grey.darkened(0.2))
+	_save(file, {"detail": _vertex_paint(0.1, 0.5)})
+
+
+## The boxes of flares on the tail of the middle pylon. The origin is the pylon's foot.
+func _flare_pylon() -> void:
+	var grey := Color("#767d84")
+	_add("detail", _blade([[Vector3(0, -0.02, 0.1), Vector3(0, -0.02, 1.9), 0.2], [Vector3(0, 0.16, 0.2), Vector3(0, 0.16, 1.75), 0.2]], Vector3.RIGHT), grey)
+	for side: float in [-1.0, 1.0]:
+		for z: float in [0.75, 1.15]:
+			_add("detail", _block(Vector3(side * 0.1 - 0.025, 0.0, z - 0.16), Vector3(side * 0.1 + 0.025, 0.14, z + 0.16)), DARK)
+	_save("flare_pylon", {"detail": _vertex_paint(0.1, 0.5)})
+
+
+## The 300 gallon tank under the belly, with its pylon. The origin is where that meets the belly.
+func _centre_tank() -> void:
+	const R := 0.33
+	var grey := Color("#8d949a")
+	_add("detail", _turn(Vector3(0, -0.5, -2.35), [[0.0, 0.0], [0.05, 0.035], [0.3, 0.12], [0.7, 0.22], [1.2, 0.3], [1.7, R], [3.0, R], [3.6, 0.28], [4.2, 0.17], [4.6, 0.06], [4.7, 0.0]], 28), grey)
+	for z: float in [-0.65, 0.65]:
+		_add("detail", _turn(Vector3(0, -0.5, z), [[0.0, R], [0.0, R + 0.002], [0.015, R + 0.002], [0.015, R]], 28), grey.darkened(0.4))
+	_add("detail", _blade([[Vector3(0, -0.2, -0.75), Vector3(0, -0.2, 0.95), 0.14], [Vector3(0, 0.06, -0.6), Vector3(0, 0.06, 1.05), 0.14]], Vector3.RIGHT), grey.darkened(0.1))
+	for side: float in [-1.0, 1.0]: # the little fins that keep it clear when it is dropped
+		_add("detail", _blade([[Vector3(side * 0.15, -0.5, 1.35), Vector3(side * 0.15, -0.5, 1.95), 0.02],
+				[Vector3(side * 0.55, -0.62, 1.7), Vector3(side * 0.55, -0.62, 2.0), 0.012]], Vector3.UP), grey.darkened(0.15))
+	_save("centre_tank", {"detail": _vertex_paint(0.1, 0.5)})
+
+
+## Wings that have swung out: where the root is, this high, and how far out and how deep.
+func _wings(file: String, root: float, up: float, out: float, chord: float) -> void:
+	_pair(func() -> Array: return [["detail", _blade([
+			[Vector3(root, up, -chord), Vector3(root, up, chord * 0.2), 0.03],
+			[Vector3(out, up, chord * 0.6), Vector3(out, up, chord * 1.2), 0.012]], Vector3.UP), KIT]])
+	_save(file, {"detail": _vertex_paint(0.0, 0.65)})
 
 
 # --- Ground targets, standing on the origin and facing -z ---

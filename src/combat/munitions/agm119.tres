@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="GroundWeaponSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/ground_weapon_spec.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/combat/explosion.tscn" id="2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/agm119.res" id="model"]
+
+[resource]
+script = ExtResource("1")
+needs_lock = true
+launch_angle = 30.0
+level_reach = 12000.0
+glide = 2.0
+max_reach = 25000.0
+burnt_mass = 255.0
+thrust = 1400.0
+burn_time = 200.0
+caliber = 0.28
+drag = 0.45
+max_mach = 0.9
+max_g = 8.0
+full_g_speed = 220.0
+max_alpha = 8.0
+guidance_delay = 0.5
+life = 200.0
+fuse_radius = 20.0
+max_damage = 320.0
+min_damage = 20.0
+explosion = ExtResource("2")
+model = ExtResource("model")
+title = "AGM-119"
+mass = 370.0

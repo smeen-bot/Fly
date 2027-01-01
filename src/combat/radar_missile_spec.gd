@@ -1,7 +1,7 @@
 class_name RadarMissileSpec
 extends MissileSpec
 ## Every number that makes one active radar missile different from another. The heat seeker's figures are not used, but for
-## gimbal. War Thunder's own (us_aim_120a and su_r_77, read from the community datamine on 2026-12-25),
+## gimbal. War Thunder's own (us_aim_120b and su_r_77, read from the community datamine on 2026-12-25),
 ## except where a comment says estimate.
 
 @export_group("Radar")

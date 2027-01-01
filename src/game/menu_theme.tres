@@ -45,6 +45,39 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
+[sub_resource type="StyleBoxFlat" id="small_button"]
+content_margin_left = 10.0
+content_margin_top = 7.0
+content_margin_right = 10.0
+content_margin_bottom = 7.0
+bg_color = Color(0.16, 0.22, 0.3, 0.92)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="small_lit"]
+content_margin_left = 10.0
+content_margin_top = 7.0
+content_margin_right = 10.0
+content_margin_bottom = 7.0
+bg_color = Color(0.27, 0.38, 0.5, 0.95)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="small_chosen"]
+content_margin_left = 10.0
+content_margin_top = 7.0
+content_margin_right = 10.0
+content_margin_bottom = 7.0
+bg_color = Color(0.2, 0.47, 0.4, 0.95)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [resource]
 default_font_size = 22
 Button/colors/font_color = Color(0.91, 0.953, 0.894, 1)
@@ -58,5 +91,12 @@ Heading/base_type = &"Label"
 Heading/font_sizes/font_size = 44
 Label/colors/font_color = Color(0.91, 0.953, 0.894, 1)
 PanelContainer/styles/panel = SubResource("panel")
+SmallButton/base_type = &"Button"
+SmallButton/font_sizes/font_size = 15
+SmallButton/styles/disabled = SubResource("small_button")
+SmallButton/styles/hover = SubResource("small_lit")
+SmallButton/styles/normal = SubResource("small_button")
+SmallButton/styles/pressed = SubResource("small_chosen")
+SmallButton/styles/hover_pressed = SubResource("small_chosen")
 Title/base_type = &"Label"
 Title/font_sizes/font_size = 96

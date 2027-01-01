@@ -11,6 +11,7 @@ var _game: FortunValley
 
 
 func before_test() -> void:
+	Loadout.current = Loadout.GROUND_ATTACK.duplicate()
 	FortunValley.from_strip = false
 	_game = auto_free(load("res://src/game/fortun_valley.tscn").instantiate())
 	add_child(_game)
@@ -19,6 +20,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Loadout.current = Loadout.AIR_TO_AIR.duplicate()
 	get_tree().paused = false
 	FortunValley.from_strip = false
 	FortunValley.with_enemies = true
@@ -57,7 +59,8 @@ func test_every_jump_there_and_back_carries_everything_along() -> void:
 		player.pod.target = target
 		player.pod.locked = true
 		player.pod.track(STEP)
-		var weapon: GroundWeapon = player.ground_weapons.pop_front()
+		var weapon: GroundWeapon = player.ground_weapons.filter(func(one: GroundWeapon) -> bool: return one.spec.needs_lock)[0]
+		player.ground_weapons.erase(weapon)
 		weapon.launch_at(player, _game._heat)
 		_game._heat.drop_flare(player, 1.0)
 		_game._heat.drop_chaff(player)

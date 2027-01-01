@@ -135,7 +135,7 @@ func works(part: String) -> bool:
 
 ## Switches between the normal view and the targeting pod's, if the aircraft carries one.
 func toggle_pod_view() -> void:
-	if aircraft.pod == null:
+	if aircraft.pod == null or not aircraft.pod.camera:
 		return
 	pod_view = not pod_view
 	aircraft.pod.watched = pod_view
@@ -239,12 +239,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				aircraft.model.toggle_chute()
 			elif event.is_action_pressed("air_brakes"):
 				aircraft.model.toggle_air_brakes()
+			elif event.is_action_pressed("drop_munitions"):
+				aircraft.drop_munitions()
 		elif event.is_action_pressed("place_interest"):
 			place_interest()
 		elif event.is_action_pressed("flaps"):
 			aircraft.model.next_flaps()
 		elif event.is_action_pressed("gear"):
 			aircraft.model.toggle_gear()
+		elif event.is_action_pressed("laser"):
+			aircraft.toggle_laser()
+		elif event.is_action_pressed("drop_tanks"):
+			aircraft.drop_tanks()
 
 
 ## The arrow keys turn the radar's scan, unless it follows a target. Up and down together centre it.
@@ -385,6 +391,7 @@ func fly(delta: float) -> void:
 		_turn_scan(delta)
 	aircraft.helmet = -global_basis.z if inside() else Vector3.ZERO
 	aircraft.firing = Input.is_action_pressed("fire")
+	aircraft.launching = Input.is_action_pressed("launch_missile")
 	aircraft.flaring = Input.is_action_pressed("flare")
 
 

@@ -109,12 +109,8 @@ func _draw_numbers(plane: Aircraft) -> void:
 
 ## The kind of attack, what is ready to launch and how many, and that it is armed.
 static func weapon_text(plane: Aircraft) -> PackedStringArray:
-	var spec := plane.chosen
+	var spec := plane.ready_spec()
 	var left := plane.munitions()
-	if spec == null: # the heat-seeking missiles
-		for kind in left:
-			if kind is not GroundWeaponSpec and kind is not RadarMissileSpec:
-				spec = kind
 	if spec == null:
 		return ["A-A"]
 	return ["A-G" if spec is GroundWeaponSpec else "A-A", "%d %s" % [left.get(spec, 0), spec.title], "ARM"]

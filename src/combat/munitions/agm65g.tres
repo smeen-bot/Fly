@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://src/combat/ground_weapon_spec.gd" id="1"]
 [ext_resource type="PackedScene" path="res://src/combat/air_burst.tscn" id="2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/agm65d.res" id="model"]
 
 [resource]
 script = ExtResource("1")
@@ -12,10 +13,7 @@ launch_angle = 15.0
 level_reach = 5000.0
 glide = 1.5
 max_reach = 20000.0
-explosion = ExtResource("2")
-title = "AGM-65D"
-mass = 226.8
-burnt_mass = 197.3
+burnt_mass = 273.97
 thrust = 8899.5
 burn_time = 4.0
 caliber = 0.3048
@@ -26,6 +24,10 @@ full_g_speed = 250.0
 max_alpha = 11.5
 guidance_delay = 0.5
 life = 105.0
-fuse_radius = 5.0
-max_damage = 160.0
-min_damage = 10.0
+fuse_radius = 8.0
+max_damage = 240.0
+min_damage = 15.0
+explosion = ExtResource("2")
+model = ExtResource("model")
+title = "AGM-65G"
+mass = 303.45

@@ -9,7 +9,7 @@ var _plane: Aircraft
 
 func before_test() -> void:
 	_plane = auto_free(load("res://src/aircraft/f16am.tscn").instantiate())
-	_plane.fit(load("res://src/aircraft/f16am_ground_attack.tscn")) # it carries the targeting pod
+	_plane.fit(Loadout.build(Loadout.GROUND_ATTACK)) # it carries the targeting pod
 	_plane.terrain = auto_free(Terrain.new())
 	_plane.launch(Transform3D(Basis.IDENTITY, Vector3(30000.0, 1000.0, 0.0)), 110.0)
 	_pilot = auto_free(PlayerPilot.new())

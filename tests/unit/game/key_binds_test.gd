@@ -170,7 +170,7 @@ func test_v_and_left_alt_2_work_the_pod_and_the_weapon_choice() -> void:
 	_key(KEY_V, false)
 	_key(KEY_V, true)
 	assert_bool(_pilot.pod_view).is_false()
-	var bomb: GroundWeapon = auto_free(load("res://src/combat/gbu62.tscn").instantiate())
+	var bomb: GroundWeapon = auto_free(load("res://src/combat/bomb.tscn").instantiate())
 	_plane.ground_weapons.append(bomb)
 	_key(KEY_2, true)
 	assert_object(_plane.chosen).is_null()
@@ -237,6 +237,27 @@ func test_left_alt_g_works_the_chute_and_leaves_the_gear_alone() -> void:
 	_key(KEY_G, true, true)
 	assert_int(_plane.model.chute).is_equal(FlightModel.Chute.GONE)
 	assert_bool(_plane.model.gear_down).is_equal(gear)
+
+
+func test_caps_lock_drops_the_tanks_and_with_left_alt_the_ground_munitions() -> void:
+	var tank := Store.new()
+	tank.fuel = 900.0
+	var rack := Store.new()
+	for store: Store in [tank, rack]:
+		var shape := MeshInstance3D.new()
+		shape.name = "Model"
+		shape.mesh = BoxMesh.new()
+		store.add_child(shape)
+		_plane.get_node("Pylons").add_child(store)
+	_key(KEY_ALT, true, true)
+	_key(KEY_CAPSLOCK, true, true)
+	_key(KEY_CAPSLOCK, false, true)
+	_key(KEY_ALT, false)
+	assert_bool(rack.visible).is_false()
+	assert_bool(tank.visible).is_true()
+	_key(KEY_CAPSLOCK, true)
+	_key(KEY_CAPSLOCK, false)
+	assert_bool(tank.visible).is_false()
 
 
 func test_left_alt_f_works_the_air_brakes_and_leaves_the_flaps_alone() -> void:

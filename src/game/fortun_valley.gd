@@ -6,7 +6,6 @@ extends Sortie
 ## Described in design/gdd/game-concept.md. 0 starts again on the strip, 9 in the air, and F3 shows the row.
 
 const PLAYER := preload("res://src/aircraft/f16am.tscn")
-const LOADOUT := preload("res://src/aircraft/f16am_ground_attack.tscn")
 const EXPLOSION := preload("res://src/combat/explosion.tscn")
 const AIR_BURST := preload("res://src/combat/air_burst.tscn")
 const BMP := preload("res://src/combat/targets/ifv.tscn")
@@ -96,7 +95,7 @@ func _ready() -> void:
 func _add_player() -> void:
 	player = PLAYER.instantiate()
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
-	player.fit(LOADOUT)
+	player.fit(Loadout.build(Loadout.current))
 	player.terrain = land
 	player.bullets = $Bullets
 	player.heat = _heat

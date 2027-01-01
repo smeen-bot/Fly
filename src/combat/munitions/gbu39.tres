@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="GroundWeaponSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/ground_weapon_spec.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/combat/explosion.tscn" id="2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/gbu39.res" id="model"]
+[ext_resource type="ArrayMesh" path="res://assets/models/gbu39_wings.res" id="wings"]
+
+[resource]
+script = ExtResource("1")
+launch_angle = 60.0
+thrust = 0.0
+burn_time = 0.0
+max_mach = 1.3
+max_g = 3.0
+full_g_speed = 220.0
+max_alpha = 6.0
+guidance_delay = 1.0
+life = 400.0
+caliber = 0.1905
+fuse_radius = 15.0
+max_damage = 200.0
+min_damage = 20.0
+glide = 4.0
+max_reach = 40000.0
+drag = 0.1
+burnt_mass = 121.56
+explosion = ExtResource("2")
+model = ExtResource("model")
+wings = ExtResource("wings")
+title = "GBU-39"
+mass = 121.56

@@ -22,6 +22,7 @@ const FRIENDLY := Color("#5fe08f")
 ## Ground targets further away than this are not marked.
 const GROUND_MARK_RANGE := 20000.0
 ## The size of one kind of munition in the row at the bottom of the screen, the gap between them and to the screen's edge.
+## They get narrower when there are many.
 const MUNITION := Vector2(172.0, 54.0)
 const MUNITION_GAP := 8.0
 const MUNITION_EDGE := 18.0
@@ -78,8 +79,9 @@ func _draw() -> void:
 			if plane.radar != null:
 				_draw_scan(plane)
 		_draw_interest(plane)
-		if plane.pod != null:
+		if plane.pod != null and (plane.pod.camera or not plane.ground_weapons.is_empty()):
 			_draw_ground_targets(plane)
+		_draw_impact(plane)
 		if plane.chosen != null:
 			_draw_chosen(plane)
 		if plane.radar != null:
@@ -184,6 +186,22 @@ func _draw_interest(plane: Aircraft) -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
 
 
+## Where the bomb or rocket hits if released now: a circle with a dot, and a line to it from the nose.
+func _draw_impact(plane: Aircraft) -> void:
+	if not plane.impact.is_finite() or player.is_position_behind(plane.impact):
+		return
+	var at := player.unproject_position(plane.impact)
+	draw_circle(at, 14.0, SEEKER, false, 2.0, true)
+	draw_circle(at, 2.5, SEEKER, true, -1.0, true)
+	var here := plane.get_global_transform_interpolated()
+	var nose := here.origin - here.basis.z * GUN_MARK_DISTANCE
+	if player.pod_view or player.is_position_behind(nose):
+		return
+	var from := player.unproject_position(nose)
+	if from.distance_to(at) > 40.0:
+		draw_line(from.move_toward(at, 14.0), at.move_toward(from, 14.0), Color(SEEKER, 0.6), 1.5, true)
+
+
 ## Small diamonds on the enemy targets that are left, red triangles on anti-air vehicles, and circles on friendly ones. The one in the pod's cross gets brackets, red once locked.
 func _draw_ground_targets(plane: Aircraft) -> void:
 	var nearest: GroundTarget = null
@@ -231,6 +249,9 @@ func _draw_chosen(plane: Aircraft) -> void:
 		var coming := -contact.velocity.normalized().dot(way.normalized())
 		if way.length() > (plane.chosen as RadarMissileSpec).reach(plane.model.position.y, coming):
 			problem = "TOO FAR"
+	var ground := plane.chosen as GroundWeaponSpec
+	if ground != null and ground.laser:
+		_text(Vector2(0.0, size.y * 0.86), "LASER ON" if plane.laser_on else "LASER OFF (R)", 18, LOCKED if plane.laser_on else INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	_text(Vector2(0.0, size.y * 0.83), "%s    %s" % [plane.chosen.title, problem if problem != "" else "LAUNCH"], 22,
 			SEEKER if problem == "" else INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
@@ -238,26 +259,26 @@ func _draw_chosen(plane: Aircraft) -> void:
 ## Like War Thunder: a row of everything carried and how many are left. What Space launches is lit, what is used up is dim.
 func _draw_munitions(plane: Aircraft) -> void:
 	var left := plane.munitions()
-	var corner := Vector2(size.x * 0.5 - ((left.size() + 2) * (MUNITION.x + MUNITION_GAP) - MUNITION_GAP) * 0.5,
-			size.y - MUNITION_EDGE - MUNITION.y)
+	var room := size.x - 2.0 * (SCOPE.x + SCOPE_EDGE.x + MUNITION_GAP) # between the jet's damage and the radar
+	var box := Vector2(minf(MUNITION.x, room / (left.size() + 2) - MUNITION_GAP), MUNITION.y)
+	var place := Rect2(Vector2(size.x * 0.5 - ((left.size() + 2) * (box.x + MUNITION_GAP) - MUNITION_GAP) * 0.5, size.y - MUNITION_EDGE - box.y), box)
 	for spec in left:
-		_draw_munition(corner, spec.title, left[spec], spec == plane.chosen or plane.chosen == null and spec is not GroundWeaponSpec and spec is not RadarMissileSpec)
-		corner.x += MUNITION.x + MUNITION_GAP
-	_draw_munition(corner, "Flares", plane.flares, false)
-	corner.x += MUNITION.x + MUNITION_GAP
-	_draw_munition(corner, "Chaff", plane.chaff, false)
+		_draw_munition(place, spec.title, left[spec], spec == plane.ready_spec())
+		place.position.x += box.x + MUNITION_GAP
+	_draw_munition(place, "Flares", plane.flares, false)
+	place.position.x += box.x + MUNITION_GAP
+	_draw_munition(place, "Chaff", plane.chaff, false)
 
 
-func _draw_munition(corner: Vector2, title: String, left: int, lit: bool) -> void:
-	var box := Rect2(corner, MUNITION)
+func _draw_munition(box: Rect2, title: String, left: int, lit: bool) -> void:
 	var colour := SEEKER if lit else INK
 	if left == 0:
 		colour.a = 0.4
 	draw_rect(box, Color(0.07, 0.1, 0.14, 0.8 if lit else 0.5))
 	if lit:
 		draw_rect(box, colour, false, 2.0)
-	_text(corner + Vector2(0.0, 21.0), title, 16, colour, HORIZONTAL_ALIGNMENT_CENTER, MUNITION.x)
-	_text(corner + Vector2(0.0, 45.0), "%d" % left, 20, colour, HORIZONTAL_ALIGNMENT_CENTER, MUNITION.x)
+	_text(box.position + Vector2(0.0, 21.0), title, 16 if box.size.x > 140.0 else 12, colour, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	_text(box.position + Vector2(0.0, 45.0), "%d" % left, 20, colour, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 
 
 ## At the edge of the screen, pointing the way to turn to something out of view.
@@ -401,7 +422,7 @@ func _draw_instruments(plane: Aircraft) -> void:
 	lines.append_array([
 		"Throttle  %s" % ("Afterburner" if model.afterburner() else "0 %, brakes" if model.braking and model.on_wheels() \
 				else "%d %%" % roundi(model.throttle * 100.0)),
-		"Fuel      %d kg%s" % [roundi(model.fuel), _fuel_time(model)],
+		"Fuel      %d kg%s" % [roundi(model.total_fuel()), _fuel_time(model)],
 		"Flaps     %s" % _flaps_text(model),
 		"Gear      %s" % _gear_text(model),
 	])
@@ -478,7 +499,7 @@ func _draw_damage(plane: Aircraft) -> void:
 func _fuel_time(model: FlightModel) -> String:
 	if model.fuel_flow() == 0.0:
 		return ""
-	var seconds := int(model.fuel / model.fuel_flow())
+	var seconds := int(model.total_fuel() / model.fuel_flow())
 	return ", %d:%02d min" % [seconds / 60, seconds % 60]
 
 

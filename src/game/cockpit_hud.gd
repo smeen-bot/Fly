@@ -74,12 +74,12 @@ func _draw() -> void:
 	_write(Vector2(0.1, 0.79), "%.1f" % _most_g)
 	_write(Vector2(0.2, 0.695), "ARM")
 	_write(Vector2(0.2, 0.745), "%.2f" % (model.velocity.length() / FlightModel.SPEED_OF_SOUND))
-	_write(Vector2(0.1, 0.84), "DGFT" if dogfight else "%d SRM" % aircraft.missiles.size() if heat_seeking else "CCRP" if ground != null else "EEGS")
+	_write(Vector2(0.1, 0.84), "DGFT" if dogfight else "%d SRM" % aircraft.missiles.size() if heat_seeking else ("CCIP" if ground.unguided else "CCRP") if ground != null else "EEGS")
 	_draw_radar_height(model)
 	if heat_seeking:
 		_draw_seeker(here, axes, seeker)
-	if ground != null and aircraft.pod != null and aircraft.pod.aim_point().is_finite():
-		_draw_ground(aircraft.pod.aim_point() - here.origin, axes)
+	if ground != null and aircraft.ground_aim().is_finite():
+		_draw_ground(aircraft.ground_aim() - here.origin, axes)
 	elif contact != null:
 		_draw_target(contact, here, axes, heat_seeking)
 	elif heat_seeking:

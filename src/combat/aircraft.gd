@@ -67,6 +67,12 @@ var chosen: MissileSpec
 var radar: Radar
 ## The camera that aims the ground weapons, or null without one.
 var pod: TargetingPod
+## The jet's laser, which guides bombs to what the pod looks at.
+var laser_on := false
+## Where the chosen weapon would hit if released now, when nothing steers it. Otherwise INF.
+var impact := Vector3.INF
+## Set each physics step by the pilot while the launch button is held, which fires rockets one after the other.
+var launching := false
 ## The spot on the ground the pilot marked, which the pod looks at, or INF when there is none.
 var interest := Vector3.INF
 ## Unit vector the pilot's helmet sight points along, or ZERO without one: only the player has one, in the cockpit view.
@@ -82,6 +88,7 @@ var _scraped := 0.0
 var _still := 0.0
 var _next_round := 0.0
 var _next_flare := 0.0
+var _next_rocket := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -126,23 +133,28 @@ func stand(at: Transform3D) -> void:
 	reset_physics_interpolation()
 
 
-## Swaps what hangs under the wings for another scene of missiles, racks and pods. Call before adding it to the tree.
-func fit(stores: PackedScene) -> void:
+## Swaps what hangs under the wings for other missiles, racks and pods, made by Loadout.build(). Call before adding it to the tree.
+func fit(stores: Node3D) -> void:
 	var old := $Pylons
 	remove_child(old)
 	old.free()
-	var new := stores.instantiate()
-	new.name = "Pylons"
-	add_child(new)
+	stores.name = "Pylons"
+	add_child(stores)
 
 
 func _ready() -> void:
 	for store in $Pylons.get_children():
 		if store is Missile:
 			_hang(store)
-			_rails.append({"scene": store.scene_file_path, "spec": store.spec, "place": store.transform})
+			_rails.append({"scene": store.scene_file_path, "spec": store.spec, "place": store.transform, "shown": store.visible})
 		elif store is TargetingPod:
 			pod = store
+		elif store is Store and store.get_node("Model").mesh == null: # a wing tank, which is part of the jet's model
+			var tank: MeshInstance3D = $Model.find_child("FuelTank" + ("Right" if store.position.x > 0.0 else "Left"))
+			store.get_node("Model").mesh = tank.mesh
+			store.get_node("Model").position = -store.position
+	flares = most_flares()
+	model.external_fuel = tank_room()
 	_weigh_missiles()
 	reset_physics_interpolation()
 
@@ -163,6 +175,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_wait_for_rearming(delta)
 	_fire(delta)
+	_work_rockets(delta)
 	if alive and heat != null:
 		if radar != null:
 			radar.step(delta, self, heat)
@@ -171,6 +184,7 @@ func _physics_process(delta: float) -> void:
 		_release_countermeasures(delta)
 		if pod != null:
 			pod.track(delta)
+	_find_impact()
 	if spec.contacts.is_empty() and model.position.y - 1.0 < terrain.height_at(model.position.x, model.position.z):
 		_crash()
 
@@ -214,7 +228,7 @@ func _feel_damage() -> void:
 		return
 	health = spec.max_health * damage_model.condition()
 	for store in $Pylons.get_children(): # what hung under a lost wing went with it
-		if store.visible and absf(store.position.x) > damage_model.cut_at("Right" if store.position.x > 0.0 else "Left"):
+		if (store.visible or store is Missile) and not store.is_queued_for_deletion() and absf(store.position.x) > damage_model.cut_at("Right" if store.position.x > 0.0 else "Left"):
 			_lose_store(store)
 	if damage_model.lost != "":
 		health = 0.0
@@ -224,6 +238,12 @@ func _feel_damage() -> void:
 
 ## Takes something off a pylon for good.
 func _lose_store(store: Node3D) -> void:
+	if store is Store and store.visible:
+		if store.fuel > 0.0:
+			model.external_fuel *= 1.0 - store.fuel / tank_room() # its share of what is left
+		for other in $Pylons.get_children(): # and the rockets inside it
+			if other is Missile and not other.visible and other.position == store.position and not other.is_queued_for_deletion():
+				_lose_store(other)
 	store.hide()
 	if store is Missile:
 		if store is GroundWeapon:
@@ -234,6 +254,85 @@ func _lose_store(store: Node3D) -> void:
 			missiles.erase(store)
 		store.queue_free()
 	_weigh_missiles()
+
+
+## Kilograms of fuel that the tanks still hanging under the jet hold when full.
+func tank_room() -> float:
+	var room := 0.0
+	for store in $Pylons.get_children():
+		if store is Store and store.visible:
+			room += store.fuel
+	return room
+
+
+## Drops the tanks under the jet with what is in them. A stop at the base hangs new ones.
+func drop_tanks() -> void:
+	if model.on_ground():
+		return
+	for store in $Pylons.get_children():
+		if store is Store and store.visible and store.fuel > 0.0:
+			_let_fall(store)
+
+
+## Drops the ground weapons unarmed, with their racks and rocket pods. Air-to-air missiles, tanks, flare pylons and the targeting pod stay.
+func drop_munitions() -> void:
+	if model.on_ground():
+		return
+	for store in $Pylons.get_children():
+		var mount: bool = store is Store and store.fuel == 0.0 and store.flares == 0
+		if (mount or store is GroundWeapon) and store.visible and not store.is_queued_for_deletion(): # hidden rockets go with their pod
+			_let_fall(store)
+
+
+## Lets something come off and tumble to the ground.
+func _let_fall(store: Node3D) -> void:
+	var hung: MeshInstance3D = store if store is MeshInstance3D else store.get_node("Model")
+	$Damage.drop(hung.mesh, global_transform.affine_inverse() * hung.global_transform)
+	_lose_store(store)
+
+
+## Flares it carries when full.
+func most_flares() -> int:
+	var most := spec.flares
+	for store in $Pylons.get_children():
+		if store is Store:
+			most += store.flares
+	return most
+
+
+## Turns the laser on or off. Only the pod has one.
+func toggle_laser() -> void:
+	laser_on = not laser_on and pod != null and pod.camera
+	if pod != null and not laser_on and not pod.locked and not pod.watched:
+		pod.settle()
+
+
+## The spot the laser lights up for bombs to follow, or INF while there is none: it must be on, and the pod must hold a place it can see.
+func laser_spot() -> Vector3:
+	if not laser_on or not alive or pod == null or not pod.held:
+		return Vector3.INF
+	var at := pod.aim_point()
+	return at if at.is_finite() and terrain.clear_between(pod.eye(), at) else Vector3.INF
+
+
+## Where the chosen ground weapon would go now, or INF.
+func ground_aim() -> Vector3:
+	if (chosen as GroundWeaponSpec).unguided:
+		return impact
+	return pod.aim_point() if pod != null else Vector3.INF
+
+
+## The kind of weapon the launch button works: the next heat-seeking missile's unless another is chosen. With none left it is the last
+## kind there was, and null without any.
+func ready_spec() -> MissileSpec:
+	if chosen != null:
+		return chosen
+	if not missiles.is_empty():
+		return missiles[0].spec
+	for rail in _rails:
+		if rail.spec is not GroundWeaponSpec and rail.spec is not RadarMissileSpec:
+			return rail.spec
+	return null
 
 
 ## Marks a spot on the ground as the point of interest and turns the pod to it, if there is one. INF clears it.
@@ -274,7 +373,12 @@ func press_launch() -> void:
 			var weapon := next_ground_weapon()
 			ground_weapons.erase(weapon)
 			weapon.launch_at(self, heat)
-			pod.unlock() # so that pressing twice too often does not waste one
+			var ground := weapon.spec as GroundWeaponSpec
+			_next_rocket = ground.ripple
+			if ground.laser:
+				pod.held = true # the laser has to stay on it
+			elif not ground.unguided:
+				pod.unlock() # so that pressing twice too often does not waste one
 			_weigh_missiles()
 		return
 	if missiles.is_empty():
@@ -289,9 +393,13 @@ func press_launch() -> void:
 ## Moves the launch button on to the next kind of weapon still carried, the heat-seeking missiles first.
 func choose_next() -> void:
 	var kinds: Array[MissileSpec] = [null]
+	if not _rails.is_empty() and ready_spec() == chosen and _rails.all(func(rail: Dictionary) -> bool: return rail.spec is GroundWeaponSpec or rail.spec is RadarMissileSpec):
+		kinds.clear() # it took off without heat seekers
 	for weapon: Missile in radar_missiles + ground_weapons:
 		if weapon.spec not in kinds:
 			kinds.append(weapon.spec)
+	if kinds.is_empty():
+		return
 	chosen = kinds[(kinds.find(chosen) + 1) % kinds.size()]
 	if chosen != null and seeker() != null:
 		seeker().switch_off()
@@ -324,9 +432,11 @@ func hold_fire() -> String:
 			return "NO RADAR TARGET"
 		return "ON THE GROUND" if model.on_ground() else ""
 	var ground := chosen as GroundWeaponSpec
-	var at := pod.aim_point()
 	if next_ground_weapon() == null:
 		return "NONE LEFT"
+	if ground.unguided:
+		return "ON THE GROUND" if model.on_ground() else ""
+	var at := pod.aim_point()
 	if not at.is_finite():
 		return "NO GROUND IN VIEW"
 	if ground.needs_lock and not pod.locked:
@@ -367,7 +477,8 @@ func rearm() -> void:
 		damage_model.repair()
 	for store in $Pylons.get_children():
 		store.show()
-	flares = spec.flares
+	flares = most_flares()
+	model.external_fuel = tank_room()
 	chaff = spec.chaff
 	for missile in _carried():
 		missile.queue_free()
@@ -376,7 +487,9 @@ func rearm() -> void:
 	ground_weapons.clear()
 	for rail in _rails:
 		var missile: Missile = load(rail.scene).instantiate()
+		missile.spec = rail.spec
 		missile.transform = rail.place
+		missile.visible = rail.shown
 		$Pylons.add_child(missile)
 		_hang(missile)
 	_weigh_missiles()
@@ -424,7 +537,7 @@ func _find_contacts() -> void:
 				continue
 		model.contacts.append(contact)
 	for store: Node3D in $Pylons.get_children():
-		if not store.visible or store.is_queued_for_deletion():
+		if not store.visible or store.is_queued_for_deletion() or store is TargetingPod and not store.camera:
 			continue
 		var hung: MeshInstance3D = store if store is MeshInstance3D else store.get_node("Model")
 		var place := store.transform if hung == store else store.transform * hung.transform
@@ -484,9 +597,7 @@ func _meets_its_end(before: Vector3, rolling: bool, delta: float) -> bool:
 		elif contact.impact > spec.store_hold:
 			var store: Node3D = $Pylons.get_node_or_null(contact.part)
 			if store != null and store.visible and not store.is_queued_for_deletion():
-				var hung: MeshInstance3D = store if store is MeshInstance3D else store.get_node("Model")
-				$Damage.drop(hung.mesh, global_transform.affine_inverse() * hung.global_transform)
-				_lose_store(store)
+				_let_fall(store)
 	for part in hurt:
 		damage_model.scrape(part, hurt[part].x, hurt[part].y)
 	_feel_damage()
@@ -513,7 +624,7 @@ func _is_serviced() -> bool:
 
 
 func _wait_for_rearming(delta: float) -> void:
-	var complete := health == spec.max_health and model.fuel >= LOW_FUEL * spec.start_fuel and flares == spec.flares and chaff == spec.chaff and _carried().size() == _rails.size() \
+	var complete := health == spec.max_health and model.fuel >= LOW_FUEL * spec.start_fuel and flares == most_flares() and model.external_fuel >= LOW_FUEL * tank_room() and _has_all_stores() and chaff == spec.chaff and _carried().size() == _rails.size() \
 			and model.chute == FlightModel.Chute.PACKED and model.on_wheels()
 	if not alive or complete or not model.on_ground() or model.velocity.length() > 0.5 or not _is_serviced():
 		rearming = 0.0
@@ -528,9 +639,14 @@ func _wait_for_rearming(delta: float) -> void:
 		rearmed.emit()
 
 
+func _has_all_stores() -> bool:
+	return $Pylons.get_children().all(func(store: Node3D) -> bool: return store.visible or store is Missile)
+
+
 func _go_down() -> void:
 	alive = false
 	firing = false
+	launching = false
 	if seeker() != null:
 		seeker().switch_off()
 	if radar != null:
@@ -555,8 +671,14 @@ func _weigh_missiles() -> void:
 	model.load_moment = 0.0
 	for missile in _carried():
 		model.load_mass += missile.spec.mass
-		model.load_drag_area += missile.spec.drag_area()
+		if missile.visible: # its pod has the drag of a rocket
+			model.load_drag_area += missile.spec.drag_area()
 		model.load_moment += missile.spec.mass * missile.position.x
+	for store in $Pylons.get_children(): # shortcut: the fuel in a tank left on one side pulls no way; add it if single tanks matter
+		if store is Store and store.visible:
+			model.load_mass += store.mass
+			model.load_drag_area += store.drag_area
+			model.load_moment += store.mass * store.position.x
 	_find_contacts()
 
 
@@ -571,6 +693,20 @@ func _release_countermeasures(delta: float) -> void:
 	if chaff > 0:
 		chaff -= 1
 		heat.drop_chaff(self)
+
+
+func _work_rockets(delta: float) -> void:
+	_next_rocket = maxf(_next_rocket - delta, 0.0)
+	var ground := chosen as GroundWeaponSpec
+	if launching and ground != null and ground.ripple > 0.0 and _next_rocket == 0.0:
+		press_launch()
+
+
+func _find_impact() -> void:
+	var ground := chosen as GroundWeaponSpec
+	impact = Vector3.INF
+	if alive and ground != null and ground.unguided and not model.on_ground() and next_ground_weapon() != null:
+		impact = GroundWeapon.impact(ground, terrain, model.position, model.velocity)
 
 
 func _fire(delta: float) -> void:

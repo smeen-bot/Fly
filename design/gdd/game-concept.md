@@ -19,7 +19,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     muzzle speed are estimates.
   - A bomber has 240 health, so it takes two missiles or about a second of gunfire. Estimate.
 - Mission "Hold the Line" (`src/game/hold_the_line.gd`): the enemy has landed on the beaches of Jæren to take Sola from the south. Eight Nordic
-  vehicles hold the coast road 7.4 km south of the base, and 45 enemy vehicles drive up it in three waves, 5 minutes apart. The player starts on the runway, always with the ground attack loadout.
+  vehicles hold the coast road 7.4 km south of the base, and 45 enemy vehicles drive up it in three waves, 5 minutes apart. The player starts on the runway with the chosen loadout.
   - Waves: 4 T-80s each time, then 6, 8 and 10 IFVs (every other one a BTR-82A, the rest BMP-2s) and 2, 3 and 4 anti-air vehicles.
     A MiG-29 comes with each of the last two and hunts only the player.
   - The line: two Leopard 2A4NO and three CV9030N from Norway, a Strv 122 and a CV9040 from Sweden, a BMP-2MD from Finland.
@@ -104,7 +104,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   - Estimates: how big each aircraft looks (`radar_area` in the aircraft spec: F-16 3, MiG-29 5, Tu-95 100 square metres, the same from every side), and how long a target is remembered.
   - Keys, chosen by Andrew: Z lock, 2 next target, 1 search or TWS, 3 close combat, 4 zone, arrow keys turn the scan, up and down arrow together centre it, Left Alt + 4 range scale, Left Alt + R on and off.
   - Not in: ground and sea modes, the MiG's infrared tracker and helmet sight (the F-16AM's is under cockpit view), jamming, the enemy's search beam on the warning system.
-- Radar missiles (`src/combat/radar_missile.gd`): four AIM-120A under the wings of the F-16AM (two with ground attack) and four R-77 on each MiG-29. Space launches at the locked target, or the one chosen in TWS.
+- Radar missiles (`src/combat/radar_missile.gd`): up to six AIM-120B on the F-16AM, as the loadout says, and four R-77 on each MiG-29. Space launches at the locked target, or the one chosen in TWS.
   - They climb first, guided by the launching jet's radar. From 16 km their own radar takes over, and the jet may turn away. The HUD shows GUIDED, ACTIVE or
     ALONE, which is flying to where the target should be. The link to the jet ends for good when the jet's radar loses the target or the missile's own takes over. They can take another aircraft near the target for it, a friendly one too.
   - Notching, as War Thunder players and a developer describe it on the forum: a jet that comes at the missile or goes from it slower than 30 m/s (`seeker_notch`), about 5 degrees
@@ -127,9 +127,18 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   - The AIM-9M shuts its eye when it sees a flare and coasts for up to 3 s. The R-73 narrows its view instead.
   - Missiles add weight and drag until fired. The jet without them flies as it was tuned.
   - In the cockpit view the helmet points the seeker, up to the same 40 degrees off the nose. A radar lock goes before it. In the chase view it looks along the nose, as before.
-- Ground attack: the main menu switches the jet between four AIM-120A with two AIM-9M and the ground attack loadout
-  (`src/aircraft/f16am_ground_attack.tscn`), for the sandbox and Scramble alike (Hold the Line always uses the second): two AIM-9M, two AIM-120A, six AGM-65D on two triple racks,
-  two GBU-62 JDAM-ER on a new inner pylon on each side, and a targeting pod under the intake.
+- Loadout (`src/combat/loadout.gd`, screen `src/game/loadout_screen.gd`): the Loadout button in the main menu opens a screen with the jet from below, its ten
+  places and what fits on the chosen one. The choice counts in every mode. Loadouts are saved by name in `user://loadouts.json`; "Air to air" and "Ground attack" are built in.
+  - What fits where is from War Thunder's file of the Norwegian F-16AM. So are the limits: 5,420 kg in all, 3,000 kg a side, 2,000 kg difference.
+    Laser bombs that cannot do without it need the targeting pod, wing tanks come in pairs, and three AGM-65D leave no room for another Maverick on the inner pylon beside them.
+    Nothing has to be unlocked.
+  - Air to air: AIM-9L, AIM-9M, AIM-120B (instead of the AIM-120A). Missiles and guided bombs: AGM-65D and G, AGM-119, GBU-12, 24, 31, 38, 39, 54, 62 (also with laser) and 64.
+    Unguided: Mk 82, Snakeye, Mk 84 and its braked version, BL755, CBU-87/B, BLU-27/B, Hydra 70, Mighty Mouse. A flare pylon adds 90 flares. Blast and damage are estimates.
+  - Unguided bombs and rockets fall on the green ring on the HUD, worked out from the jet's height and speed (`GroundWeapon.impact()`). Holding Space goes on firing rockets.
+  - R turns the pod's laser on and off. Laser bombs follow the spot, also on a moving vehicle; the GBU-12 and 24 fall freely without it.
+  - A cluster bomb scatters blasts over an area: one kills light vehicles and hurts tanks.
+  - Fuel tanks, 300 gal under the belly and 370 gal under the wings, add fuel, weight and drag. They are emptied first. Caps Lock drops them, and the stop at the base brings them back.
+  - Left Alt + Caps Lock drops all ground weapons unarmed, with their racks and rocket pods. Air-to-air missiles, tanks, flare pylons and the targeting pod stay.
   - V looks through the pod (`src/combat/targeting_pod.gd`) and back. The mouse turns it, the right button zooms, and it stays on the
     spot it was turned to. The jet flies on where the player last aimed; the direct control keys still steer it.
   - Point of interest, like War Thunder's, with any loadout: the middle mouse button puts a red square on the ground under the aim circle, or in the pod's
@@ -137,13 +146,13 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     With the pod view, the mouse can still turn the pod away, to place a new point. It goes back when the view is left or a lock let go.
     Beyond the pod's reach behind the jet it looks along the nose until the point can be seen again.
     A map to place it on comes later: `set_interest()` in `src/combat/aircraft.gd` takes any spot.
-  - Left Alt + 2 goes round Sidewinder, AIM-120A, AGM-65D and GBU-62, whichever are carried. Left Alt + E locks the target in the pod's cross and lets go of it again.
+  - Left Alt + 2 goes round the weapons carried. Left Alt + E locks the target in the pod's cross and lets go of it again.
     With the AGM-65D, which needs a lock, Space locks too and launches on the next press. The GBU-62 needs none: Space drops it on the
     target in the cross, or on the ground there. Each launch lets go of the lock. The HUD says why a launch is refused.
   - The sandbox has five tanks, four IFVs and a supply depot of seven buildings (`src/game/ground_targets.tscn`). They do not move or
     shoot. The gun destroys IFVs and other light vehicles
     with about a second of good hits, but does nothing to tanks and buildings.
-  - Not in: Mavericks' own seeker picture, laser guidance, damage to the player's own base, the weight of the pod and racks.
+  - Not in: Mavericks' own seeker picture, damage to the player's own base, unlocking weapons.
 - The row at the bottom of the screen lists the munitions and flares left, with the one Space launches lit.
   The pause menu lists the controls (`CONTROLS` in `src/game/sortie.gd`). They cannot be changed there.
 - Left Alt is the combo key: with it held, other keys get a second job (`_unhandled_input` in
@@ -194,7 +203,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   The pilot seen from outside is built separately by `pilot.py` there.
   - `src/aircraft/moving_parts.gd` moves the flaps, tail, air brakes and gear. On the ground the nose wheel steers, the wheels roll and the legs
     give under the weight. Looks only: flight, hits and missiles do not depend on it. Bullets start at the model's gun port.
-  - Two fuel tanks can be shown with `fuel_tanks` there. No loadout has them, and they add no fuel, weight or drag.
+  - Its two fuel tanks stay hidden; the loadout hangs its own with the same mesh.
   - The engine nozzle and the canopy do not move.
 - Ground (`src/world/terrain.gd`): the map's heights, a point every 14 m, with rock on slopes and grass elsewhere,
   drawn by the Terrain3D add-on (`addons/terrain_3d`, MIT, v1.1.0). Only its Windows and Linux libraries are included.
@@ -245,7 +254,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     Land coming down the valley: from the other end a hill stands in a normal glide path. In simulation the F-16 stops after 480 m with chute and brakes, and
     lifts off after 510 m with everything loaded.
   - Only enemies and the strip in the row the jet is in get an icon or an arrow (Andrew, 2026-12-31). What the pod looks at keeps its brackets in any row.
-  - Esc opens the pause menu that every mode has (`src/game/sortie.gd`). Always the ground attack loadout.
+  - Esc opens the pause menu that every mode has (`src/game/sortie.gd`). The jet has the chosen loadout.
   - Without enemies: a switch in the main menu, and in the pause menu, where it starts the flight again. Kept until the game is closed.
   - Later, once the landing feels good: a column that attacks the strip.
 

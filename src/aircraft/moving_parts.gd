@@ -28,9 +28,6 @@ const CHUTE_DROOP := 11.0
 ## Below this speed in m/s the air no longer holds the canopy fully open.
 const CHUTE_FULL_SPEED := 15.0
 
-## Shows the two big tanks under the wings. For looks only: they add no fuel, weight or drag.
-@export var fuel_tanks := false
-
 var _stick := Vector3.ZERO
 var _steering := 0.0
 var _parts: Dictionary[String, MeshInstance3D] = {}
@@ -54,7 +51,7 @@ func _ready() -> void:
 	for wheel in STRUTS:
 		_strut_ends[wheel] = _parts[STRUTS[wheel][0]].position
 	for side: String in ["Right", "Left"]:
-		_parts["FuelTank" + side].visible = fuel_tanks
+		_parts["FuelTank" + side].visible = false # an Aircraft that carries them borrows their shape
 	_parts["CanopyGlass"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # or the pilot sits in the dark
 	_gear.play("gear")
 	_gear.pause()

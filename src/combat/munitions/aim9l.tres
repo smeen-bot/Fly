@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MissileSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/missile_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "AIM-9L"
+flare_reject = 0.0
+coast_time = 1.0

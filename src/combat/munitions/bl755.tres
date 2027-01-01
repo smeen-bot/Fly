@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="GroundWeaponSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/ground_weapon_spec.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/combat/air_burst.tscn" id="2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/bl755.res" id="model"]
+
+[resource]
+script = ExtResource("1")
+launch_angle = 45.0
+thrust = 0.0
+burn_time = 0.0
+max_mach = 1.5
+max_g = 3.0
+full_g_speed = 220.0
+max_alpha = 6.0
+guidance_delay = 1.0
+life = 400.0
+unguided = true
+caliber = 0.419
+drag = 0.15
+bomblets = 8
+spread = 45.0
+fuse_radius = 14.0
+max_damage = 70.0
+min_damage = 25.0
+burnt_mass = 272.0
+explosion = ExtResource("2")
+model = ExtResource("model")
+title = "BL755"
+mass = 272.0

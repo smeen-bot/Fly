@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="GroundWeaponSpec" format=3]
+
+[ext_resource type="Script" path="res://src/combat/ground_weapon_spec.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/combat/air_burst.tscn" id="2"]
+[ext_resource type="ArrayMesh" path="res://assets/models/hydra70.res" id="model"]
+
+[resource]
+script = ExtResource("1")
+unguided = true
+ripple = 0.1
+burnt_mass = 6.98
+thrust = 6064.0
+burn_time = 1.1
+caliber = 0.07
+drag = 0.8
+max_mach = 2.2
+life = 40.0
+fuse_radius = 5.0
+max_damage = 60.0
+min_damage = 10.0
+explosion = ExtResource("2")
+model = ExtResource("model")
+title = "Hydra 70"
+mass = 10.16

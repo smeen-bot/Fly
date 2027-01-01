@@ -2,7 +2,6 @@ extends GdUnitTestSuite
 ## Unit tests for the ground attack loadout, its targeting pod and the ground targets (src/combat/).
 
 const F16 := preload("res://src/aircraft/f16am.tscn")
-const LOADOUT := preload("res://src/aircraft/f16am_ground_attack.tscn")
 const TANK := preload("res://src/combat/targets/tank.tscn")
 const WAREHOUSE := preload("res://src/combat/targets/warehouse.tscn")
 const STEP := 1.0 / 60.0
@@ -20,7 +19,7 @@ func before_test() -> void:
 	_heat.terrain = _terrain
 	add_child(_heat)
 	_plane = auto_free(F16.instantiate())
-	_plane.fit(LOADOUT)
+	_plane.fit(Loadout.build(Loadout.GROUND_ATTACK))
 	_plane.terrain = _terrain
 	_plane.heat = _heat
 	_plane.launch(Transform3D(Basis.IDENTITY, SEA), 250.0)
@@ -73,7 +72,7 @@ func test_next_weapon_goes_round_and_skips_what_is_used_up() -> void:
 	for i in 4:
 		_plane.choose_next()
 		seen.append(_plane.chosen.title if _plane.chosen != null else "")
-	assert_array(seen).is_equal(["AIM-120A", "AGM-65D", "GBU-62 JDAM-ER", ""])
+	assert_array(seen).is_equal(["AIM-120B", "AGM-65D", "GBU-62 JDAM-ER", ""])
 	_plane.ground_weapons = _plane.ground_weapons.filter(func(weapon: GroundWeapon) -> bool: return not weapon.spec.needs_lock)
 	_plane.choose_next()
 	_plane.choose_next()
@@ -122,7 +121,7 @@ func test_pod_does_not_pick_up_friendly_vehicles_but_blasts_hurt_them() -> void:
 	friend.team = 0
 	_look_at(friend.centre())
 	assert_object(_plane.pod.target).is_null()
-	_heat.blast(friend.centre(), load("res://src/combat/gbu62.tres"), _plane)
+	_heat.blast(friend.centre(), load("res://src/combat/munitions/gbu62.tres"), _plane)
 	assert_bool(friend.alive).is_false()
 
 
@@ -194,7 +193,7 @@ func test_bomb_drops_on_bare_ground_at_the_first_press() -> void:
 func test_blast_hurts_less_further_away_and_not_beyond_its_reach() -> void:
 	var near := _target(TANK, 5000.0)
 	var far := _target(TANK, 5100.0)
-	var spec: GroundWeaponSpec = load("res://src/combat/gbu62.tres")
+	var spec: GroundWeaponSpec = load("res://src/combat/munitions/gbu62.tres")
 	_heat.blast(Vector3(SEA.x + 25.0, 0.0, -5000.0), spec, _plane)
 	assert_float(near.health).is_between(1.0, near.max_health - 1.0)
 	assert_float(far.health).is_equal(far.max_health)

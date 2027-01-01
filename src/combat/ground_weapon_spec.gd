@@ -15,6 +15,21 @@ extends MissileSpec
 @export var level_reach: float = 0.0
 @export var glide: float = 5.0
 @export var max_reach: float = 20000.0
+## Nothing steers it: it falls or flies to where the HUD's impact mark is.
+@export var unguided := false
+## It follows the spot of the jet's laser. One that needs the laser falls freely without it; another goes on to the last point it had.
+@export var laser := false
+@export var needs_laser := false
+## Seconds between launches while the button is held. 0 = one for each press.
+@export var ripple := 0.0
+## Drag coefficient once its brakes have opened, 0.3 s after release. 0 = it has none.
+@export var brake_drag := 0.0
+## How many blasts it scatters, and this many metres from where it was going.
+@export var bomblets := 1
+@export var spread := 0.0
+## What it looks like, and the wings that swing out in flight, if it has any.
+@export var model: Mesh
+@export var wings: Mesh
 ## What the explosion looks like.
 @export var explosion: PackedScene
 

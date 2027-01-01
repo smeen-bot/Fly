@@ -59,6 +59,7 @@ class TakeOffPilot:
 
 
 func before_test() -> void:
+	Loadout.current = Loadout.GROUND_ATTACK.duplicate()
 	FortunValley.from_strip = false
 	_game = auto_free(load("res://src/game/fortun_valley.tscn").instantiate())
 	add_child(_game)
@@ -67,6 +68,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Loadout.current = Loadout.AIR_TO_AIR.duplicate()
 	FortunValley.from_strip = false
 
 

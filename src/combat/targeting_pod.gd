@@ -7,6 +7,8 @@ extends Node3D
 ## Where the lens is on the model.
 const LENS := Vector3(0.0, 0.0, -1.2)
 
+## False for a jet without a pod: its plain sight finds and locks targets ahead, but has no picture and no laser.
+@export var camera := true
 ## Furthest off the nose it can look, in degrees, and how far it sees, in metres. Estimates.
 @export var gimbal := 150.0
 @export var reach := 25000.0

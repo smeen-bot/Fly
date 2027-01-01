@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "AIM-120A"
+title = "AIM-120B"
 gimbal = 55.0
 max_mach = 4.0
 navigation = 6.0

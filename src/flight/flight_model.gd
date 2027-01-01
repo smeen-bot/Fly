@@ -82,6 +82,8 @@ var load_drag_area := 0.0
 var load_moment := 0.0
 ## Kilograms left, if spec.start_fuel is not 0.
 var fuel := 0.0
+## Kilograms left in the tanks that hang under the jet, which are emptied first.
+var external_fuel := 0.0
 ## What damage has left, 1 = all of it: lift of each wing section (left root to tip, then right), stick authority in
 ## the order of rates, engine power, and the steadying of the stabilisers (x) and fin (y).
 var wing := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
@@ -145,12 +147,17 @@ func airframe_contacts() -> Array[Contact]:
 
 ## Kilograms with everything it carries.
 func mass() -> float:
-	return spec.mass + load_mass + fuel - spec.start_fuel
+	return spec.mass + load_mass + external_fuel + fuel - spec.start_fuel
+
+
+## Kilograms of fuel left, inside and outside.
+func total_fuel() -> float:
+	return fuel + external_fuel
 
 
 ## True unless the engine is dead or out of fuel.
 func running() -> bool:
-	return engine > 0.0 and (fuel > 0.0 or spec.start_fuel == 0.0)
+	return engine > 0.0 and (total_fuel() > 0.0 or spec.start_fuel == 0.0)
 
 
 ## Kilograms of fuel burnt a second at the current throttle and height.
@@ -300,7 +307,10 @@ func step(delta: float, stick: Vector3) -> void:
 	_update_air_angles()
 	var speed := maxf(velocity.length(), 0.1)
 	var pressure_area := 0.5 * density() * speed * speed * spec.wing_area
-	fuel = maxf(fuel - fuel_flow() * delta, 0.0)
+	var burnt := fuel_flow() * delta
+	var from_outside := minf(burnt, external_fuel)
+	external_fuel -= from_outside
+	fuel = maxf(fuel - burnt + from_outside, 0.0)
 
 	var attached := spec.lift_slope * (alpha - zero_lift())
 	var wings := _fly_sections(speed, pressure_area)

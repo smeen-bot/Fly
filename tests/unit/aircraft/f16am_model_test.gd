@@ -162,7 +162,7 @@ func test_the_wheels_stand_on_the_ground_when_the_legs_give() -> void:
 			assert_float(_box(wheel).position.y).is_equal_approx(-1.8 + give, 0.01)
 
 
-func test_fuel_tanks_are_hidden_until_asked_for() -> void:
+func test_the_models_own_fuel_tanks_are_hidden() -> void:
 	for side: String in ["Right", "Left"]:
 		assert_bool(_model.find_child("FuelTank" + side).visible).is_false()
 

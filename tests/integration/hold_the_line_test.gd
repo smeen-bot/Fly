@@ -12,6 +12,7 @@ var _mission: HoldTheLine
 func before_test() -> void:
 	Dogfight.holding = true
 	Dogfight.briefed = true
+	Loadout.current = Loadout.GROUND_ATTACK.duplicate()
 	_sortie = auto_free(load("res://src/game/dogfight.tscn").instantiate())
 	_mission = _sortie.get_node("HoldTheLine")
 	add_child(_sortie)
@@ -21,6 +22,7 @@ func before_test() -> void:
 func after_test() -> void:
 	Dogfight.holding = false
 	Dogfight.briefed = false
+	Loadout.current = Loadout.AIR_TO_AIR.duplicate()
 
 
 func _run(seconds: float) -> void:
@@ -37,10 +39,9 @@ func _destroy(vehicles: Array[GroundTarget]) -> void:
 		vehicle.hit(1000.0)
 
 
-func test_starts_on_the_runway_with_the_ground_attack_loadout_and_only_the_first_wave() -> void:
+func test_starts_on_the_runway_with_the_chosen_loadout_and_only_the_first_wave() -> void:
 	assert_float(_sortie.player.model.velocity.length()).is_equal(0.0)
 	assert_object(_sortie.player.pod).is_not_null()
-	assert_bool(Dogfight.ground_attack).is_false() # the menu's choice is left alone
 	assert_int(_mission.hostiles.size()).is_equal(12)
 	assert_int(_mission.friendlies.size()).is_equal(8)
 	assert_array(_sortie.enemies).is_empty()

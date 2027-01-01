@@ -212,7 +212,7 @@ func warnings() -> Array[String]:
 		found.append("ENGINE FIRE" if "Engine" in fires else "FIRE")
 	if not works("Engine"):
 		found.append("ENGINE DEAD")
-	elif _model.fuel == 0.0:
+	elif _model.total_fuel() == 0.0:
 		found.append("OUT OF FUEL")
 	if _model.controls.x == 0.0:
 		found.append("NO PITCH CONTROL")

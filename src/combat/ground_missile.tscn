@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/combat/ground_weapon.gd" id="1"]
-[ext_resource type="Resource" path="res://src/combat/agm65d.tres" id="2"]
+[ext_resource type="Resource" path="res://src/combat/munitions/agm65d.tres" id="2"]
 [ext_resource type="Script" path="res://src/combat/smoke_trail.gd" id="3"]
 [ext_resource type="AudioStream" path="res://assets/sounds/missile_launch_01.wav" id="4"]
 [ext_resource type="ArrayMesh" path="res://assets/models/agm65d.res" id="model"]
@@ -27,7 +27,7 @@ height = 2.2
 radial_segments = 10
 rings = 1
 
-[node name="AGM65D" type="Node3D"]
+[node name="GroundMissile" type="Node3D"]
 script = ExtResource("1")
 spec = ExtResource("2")
 

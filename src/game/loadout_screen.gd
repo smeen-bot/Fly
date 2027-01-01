@@ -10,9 +10,12 @@ signal closed
 const ROW: Dictionary[String, String] = {"TipLeft": "Left wingtip", "OuterLeft": "Left outer", "MiddleLeft": "Left middle", "InnerLeft": "Left inner",
 		"Centre": "Centreline", "Pod": "Intake", "InnerRight": "Right inner", "MiddleRight": "Right middle", "OuterRight": "Right outer", "TipRight": "Right wingtip"}
 const NAME_LENGTH := 24
+const PIN := 22.0
 
 var _slot := "MiddleLeft"
 var _slots: Dictionary[String, Button] = {}
+## The square on each pylon of the jet.
+var _pins: Dictionary[String, Button] = {}
 
 @onready var _stores: VBoxContainer = %Stores
 @onready var _mine: VBoxContainer = %Mine
@@ -23,12 +26,22 @@ var _slots: Dictionary[String, Button] = {}
 func _ready() -> void:
 	for slot in ROW:
 		var button := _button("", _pick_slot.bind(slot))
-		button.custom_minimum_size = Vector2(0.0, 76.0)
+		button.theme_type_variation = "SmallBox"
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size = Vector2(0.0, 58.0)
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.clip_text = true
 		button.toggle_mode = true
 		%Row.add_child(button)
 		_slots[slot] = button
+		var pin := _button("", _pick_slot.bind(slot))
+		pin.theme_type_variation = "Pin"
+		pin.toggle_mode = true
+		pin.focus_mode = Control.FOCUS_NONE # the row has the same choices for the keyboard
+		pin.tooltip_text = ROW[slot]
+		pin.size = Vector2.ONE * PIN
+		%Pins.add_child(pin)
+		_pins[slot] = pin
 	_name.max_length = NAME_LENGTH
 	_name.text_changed.connect(func(_text: String) -> void: _name_save())
 	_name.text_submitted.connect(func(_text: String) -> void: _save())
@@ -44,6 +57,11 @@ func open() -> void:
 	_slots[_slot].grab_focus()
 
 
+## Puts the square for a pylon where the jet has it on the screen.
+func place_pin(slot: String, at: Vector2) -> void:
+	_pins[slot].position = at - Vector2.ONE * PIN * 0.5
+
+
 func close() -> void:
 	_keep()
 	hide()
@@ -56,8 +74,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		close()
 
 
-func _button(text: String, pressed: Callable) -> Button:
-	var button := Button.new()
+func _button(text: String, pressed: Callable) -> ScreenButton:
+	var button := ScreenButton.new()
 	button.theme_type_variation = "SmallButton"
 	button.text = text
 	if pressed.is_valid():
@@ -90,12 +108,13 @@ func _refresh() -> void:
 		var title := Loadout.title(current, slot)
 		_slots[slot].text = "%s\n%s" % [ROW[slot], title if title != "" else "Empty"]
 		_slots[slot].set_pressed_no_signal(slot == _slot)
+		_pins[slot].set_pressed_no_signal(slot == _slot)
 	%Slot.text = ROW[_slot]
 	_list_stores()
 	var heavy := Loadout.weights(current)
-	%Weight.text = "Weight %d of %d kg      Left wing %d, right wing %d, most %d kg      Difference %d, most %d kg" % [roundi(heavy.x + heavy.y + heavy.z), Loadout.MOST,
-			roundi(heavy.x), roundi(heavy.z), Loadout.MOST_ASIDE, roundi(absf(heavy.x - heavy.z)), Loadout.MOST_UNEVEN]
-	%Current.text = Loadout.current_name()
+	%Weight.text = "%d OF %d KG   LEFT %d   RIGHT %d" % [roundi(heavy.x + heavy.y + heavy.z), Loadout.MOST, roundi(heavy.x), roundi(heavy.z)]
+	%Weight.tooltip_text = "At most %d kg under one wing, and %d kg between the two" % [Loadout.MOST_ASIDE, Loadout.MOST_UNEVEN]
+	%Current.text = "LOADOUT: %s" % Loadout.current_name().to_upper()
 	_list_mine()
 	_name_save()
 
@@ -114,8 +133,10 @@ func _list_stores() -> void:
 		button.queue_free()
 	for store: String in [""] + Loadout.fitting(_slot):
 		var with := store + (Loadout.FLARES if flares and Loadout.can_have_flares(_slot, store) else "")
-		var text := "Empty" if store == "" else "%s      %d kg" % [Loadout.STORES[store].title, roundi(Loadout.weight(store))]
-		var button := _button(text, _choose.bind(with))
+		var button := _button("Empty" if store == "" else Loadout.STORES[store].title as String, _choose.bind(with))
+		if store != "":
+			button.note = "%d kg" % roundi(Loadout.weight(store))
+			button.beside = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # a long reason must not widen the list
 		button.toggle_mode = true
@@ -140,6 +161,8 @@ func _list_mine() -> void:
 			load_it.size_flags_horizontal = SIZE_EXPAND_FILL
 			load_it.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			load_it.clip_text = true
+			load_it.toggle_mode = true
+			load_it.button_pressed = all[title] == Loadout.current
 			line.add_child(load_it)
 			if all == Loadout.saved:
 				var remove := _button("Delete", Callable())

@@ -20,3 +20,4 @@ unit_size = 300.0
 max_db = -1.0
 max_distance = 10000.0
 autoplay = true
+bus = &"Weapons"

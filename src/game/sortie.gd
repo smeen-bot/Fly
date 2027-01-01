@@ -1,6 +1,7 @@
 class_name Sortie
 extends Node3D
 ## What every mode shares: the pause menu, and panels that freeze the sortie. The scene has Screen/Hud and Screen/Panel.
+## Also PlayerPilot and Sky, which get the player's settings.
 ## The root node processes always, to unpause, so whatever has to freeze is pausable.
 
 const MENU := "res://src/game/menu.tscn"
@@ -56,6 +57,10 @@ var _on_break := false
 
 @onready var _hud: Hud = $Screen/Hud
 @onready var _panel: MessagePanel = $Screen/Panel
+
+
+func _enter_tree() -> void:
+	Settings.fit($PlayerPilot, $Sky)
 
 
 func _capture_mouse() -> void:

@@ -84,6 +84,7 @@ autoplay = true
 unit_size = 40.0
 max_db = -4.0
 max_distance = 5000.0
+bus = &"Weapons"
 
 [node name="Smoke" type="GPUParticles3D" parent="."]
 emitting = false

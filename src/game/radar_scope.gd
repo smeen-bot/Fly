@@ -64,5 +64,5 @@ static func draw(on: Control, box: Rect2, plane: Aircraft) -> void:
 	var chosen := radar.selected
 	if chosen != null:
 		var way := chosen.position - plane.model.position
-		Hud.write(on, Vector2(box.position.x, box.end.y + (20.0 if on is Hud else -8.0)), "%.1f km   %d m   closing %d km/h" % [way.length() / 1000.0, roundi(chosen.position.y),
+		Hud.write(on, Vector2(box.position.x, box.end.y - 8.0), "%.1f km   %d m   closing %d km/h" % [way.length() / 1000.0, roundi(chosen.position.y),
 				roundi((plane.model.velocity - chosen.velocity).dot(way.normalized()) * 3.6)], 13, Hud.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)

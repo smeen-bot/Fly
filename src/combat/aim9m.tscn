@@ -50,3 +50,4 @@ stream = ExtResource("4")
 unit_size = 60.0
 max_db = -2.0
 max_distance = 6000.0
+bus = &"Weapons"

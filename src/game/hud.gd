@@ -2,7 +2,8 @@ class_name Hud
 extends Control
 ## Flight instruments, aim marks and enemy markers. In the cockpit it leaves out what the jet's own displays show there.
 
-const INK := Color("#e8f3e4")
+## The green of the cockpit's screens.
+const INK := Color("#6dff8f")
 ## The aim marks: yellow, because white is lost against clouds and houses.
 const RETICLE := Color("#FFD100")
 const WARNING := Color("#ff6b4a")
@@ -21,17 +22,26 @@ const ANTI_AIR := Color("#ff4d5e")
 const FRIENDLY := Color("#5fe08f")
 ## Ground targets further away than this are not marked.
 const GROUND_MARK_RANGE := 20000.0
-## The size of one kind of munition in the row at the bottom of the screen, the gap between them and to the screen's edge.
-## They get narrower when there are many.
-const MUNITION := Vector2(172.0, 54.0)
-const MUNITION_GAP := 8.0
-const MUNITION_EDGE := 18.0
-## The picture of the jet's damage: pixels per metre, and the middle of it from the bottom left corner of the screen.
+const FONT := preload("res://assets/fonts/ShareTechMono-Regular.ttf")
+## The two cockpit screens in the bottom corners: munitions at the left, the radar at the right. The size of the frame, its gap to the
+## screen's edge, and how wide the frame is around the glass.
+const FRAME := preload("res://assets/textures/cockpit_frame/small_frame.png")
+const FRAME_SIZE := Vector2(318.0, 318.0)
+const FRAME_EDGE := 14.0
+const FRAME_BORDER := 34.0
+const GLASS := Color("#04140a")
+## The tallest line in the list of munitions. They get lower when there are many.
+const MUNITION_LINE := 29.0
+## The tapes for speed and altitude: how far from the middle of the screen, half their height, pixels between two marks, and how much
+## of each, in km/h and metres, those pixels are.
+const TAPE := Vector2(330.0, 160.0)
+const TAPE_MARK := 40.0
+const TAPE_STEP := Vector2(25.0, 100.0)
+## The picture of the jet's damage: pixels per metre, and the middle of it from the bottom left corner of the screen, in the cockpit view.
 const JET_SCALE := 13.0
 const JET_PLACE := Vector2(92.0, -118.0)
-## The radar's picture: its size, and the gap from it to the bottom right corner of the screen.
+## The size the radar's picture is drawn for.
 const SCOPE := Vector2(230.0, 230.0)
-const SCOPE_EDGE := Vector2(24.0, 48.0)
 ## The radar's zones in the sky, in War Thunder's green and width, and how much of each side the corners of the close combat zone take up.
 const SCAN := Color("#47e827")
 const SCAN_WIDTH := 3.3
@@ -87,10 +97,11 @@ func _draw() -> void:
 		if plane.radar != null:
 			_draw_radar(plane)
 		_draw_warning()
-		if not player.inside():
+		if not player.inside(): # the jet's own displays have these there
 			_draw_munitions(plane)
+			_draw_tapes(plane.model)
 	_draw_instruments(plane)
-	if hold != null and hold.radio.text != "":
+	if hold != null and hold.radio.text != "" and Settings.values.radio:
 		_text(Vector2(0.0, size.y * 0.26), hold.radio.text, 22, WARNING if hold.radio.urgency == Radio.URGENT else FRIENDLY,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if message != "":
@@ -253,32 +264,78 @@ func _draw_chosen(plane: Aircraft) -> void:
 	if ground != null and ground.laser:
 		_text(Vector2(0.0, size.y * 0.86), "LASER ON" if plane.laser_on else "LASER OFF (R)", 18, LOCKED if plane.laser_on else INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	_text(Vector2(0.0, size.y * 0.83), "%s    %s" % [plane.chosen.title, problem if problem != "" else "LAUNCH"], 22,
-			SEEKER if problem == "" else INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+			SEEKER if problem == "" else HURT, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 
-## Like War Thunder: a row of everything carried and how many are left. What Space launches is lit, what is used up is dim.
+## One of the cockpit's screens, switched on. Returns the glass.
+func _draw_frame(frame: Rect2) -> Rect2:
+	var glass := frame.grow(-FRAME_BORDER)
+	draw_rect(glass, GLASS)
+	draw_texture_rect(FRAME, frame, false)
+	return glass
+
+
+## Everything carried and how many are left, with the throttle and the fuel under it. What Space launches is lit, what is used up is dim.
 func _draw_munitions(plane: Aircraft) -> void:
+	var glass := _draw_frame(Rect2(Vector2(FRAME_EDGE, size.y - FRAME_EDGE - FRAME_SIZE.y), FRAME_SIZE)).grow(-10.0)
 	var left := plane.munitions()
-	var room := size.x - 2.0 * (SCOPE.x + SCOPE_EDGE.x + MUNITION_GAP) # between the jet's damage and the radar
-	var box := Vector2(minf(MUNITION.x, room / (left.size() + 2) - MUNITION_GAP), MUNITION.y)
-	var place := Rect2(Vector2(size.x * 0.5 - ((left.size() + 2) * (box.x + MUNITION_GAP) - MUNITION_GAP) * 0.5, size.y - MUNITION_EDGE - box.y), box)
+	var titles: Array[String] = []
+	var counts: Array[int] = []
+	var lit := -1
 	for spec in left:
-		_draw_munition(place, spec.title, left[spec], spec == plane.ready_spec())
-		place.position.x += box.x + MUNITION_GAP
-	_draw_munition(place, "Flares", plane.flares, false)
-	place.position.x += box.x + MUNITION_GAP
-	_draw_munition(place, "Chaff", plane.chaff, false)
+		if spec == plane.ready_spec():
+			lit = titles.size()
+		titles.append(spec.title)
+		counts.append(left[spec])
+	titles.append_array(["Flares", "Chaff"])
+	counts.append_array([plane.flares, plane.chaff])
+	var line := minf(MUNITION_LINE, (glass.size.y - 52.0) / titles.size())
+	var type := roundi(line * 0.69)
+	for i in titles.size():
+		var box := Rect2(glass.position + Vector2(0.0, i * line), Vector2(glass.size.x, line))
+		var colour := INK
+		if i == lit:
+			draw_rect(box, INK)
+			colour = GLASS
+		if counts[i] == 0:
+			colour.a = 0.4
+		var at := box.position + Vector2(8.0, line * 0.74)
+		draw_string(FONT, at, titles[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 60.0, type, colour)
+		draw_string(FONT, at, "%d" % counts[i], HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 16.0, type, colour)
+	var under := Vector2(glass.position.x + 8.0, glass.end.y - 26.0)
+	draw_string(FONT, under, _throttle_text(plane.model).to_upper() if plane.model.afterburner() else "THROTTLE " + _throttle_text(plane.model).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, INK)
+	draw_string(FONT, under + Vector2(0.0, 22.0), "FUEL " + _fuel_text(plane.model).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, glass.size.x - 8.0, 16, INK)
 
 
-func _draw_munition(box: Rect2, title: String, left: int, lit: bool) -> void:
-	var colour := SEEKER if lit else INK
-	if left == 0:
-		colour.a = 0.4
-	draw_rect(box, Color(0.07, 0.1, 0.14, 0.8 if lit else 0.5))
-	if lit:
-		draw_rect(box, colour, false, 2.0)
-	_text(box.position + Vector2(0.0, 21.0), title, 16 if box.size.x > 140.0 else 12, colour, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-	_text(box.position + Vector2(0.0, 45.0), "%d" % left, 20, colour, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+## Speed at the left and altitude at the right of the middle, on scales that run past a box with the number.
+func _draw_tapes(model: FlightModel) -> void:
+	var speed := model.velocity.length() * 3.6
+	var middle := size * 0.5 - Vector2(0.0, 60.0)
+	_draw_tape(middle, -1.0, "KM/H", speed, TAPE_STEP.x, ["M %.2f" % (model.velocity.length() / FlightModel.SPEED_OF_SOUND), "%.1f G" % model.g_load])
+	_draw_tape(middle, 1.0, "METRES", model.position.y, TAPE_STEP.y, ["%+d M/S" % roundi(model.velocity.y)])
+
+
+## side is -1 at the left, 1 at the right.
+func _draw_tape(middle: Vector2, side: float, unit: String, value: float, step: float, under: Array[String]) -> void:
+	var edge := middle + Vector2(TAPE.x * side, 0.0)
+	draw_line(edge + Vector2(0.0, -TAPE.y), edge + Vector2(0.0, TAPE.y), INK, 2.5)
+	var marks := int(TAPE.y / TAPE_MARK)
+	var first := floori(value / step)
+	for i in range(first - marks, first + marks + 2):
+		var y := (value / step - i) * TAPE_MARK
+		if absf(y) <= TAPE.y:
+			draw_line(edge + Vector2(0.0, y), edge + Vector2(side * (14.0 if posmod(i, 2) == 1 else 24.0), y), INK, 2.5)
+	var far := edge.x + side * 170.0
+	var box: PackedVector2Array = [Vector2(far, edge.y - 22.0), edge + Vector2(side * 40.0, -22.0), edge + Vector2(side * 18.0, 0.0), edge + Vector2(side * 40.0, 22.0), Vector2(far, edge.y + 22.0)]
+	draw_colored_polygon(box, Color(GLASS, 0.75))
+	box.append(box[0])
+	draw_polyline(box, INK, 2.5, true)
+	var from := minf(far, edge.x + side * 40.0)
+	draw_string(FONT, Vector2(from, edge.y + 12.0), "%d" % roundi(value), HORIZONTAL_ALIGNMENT_CENTER, 130.0, 34, INK)
+	var aligned := HORIZONTAL_ALIGNMENT_LEFT if side < 0.0 else HORIZONTAL_ALIGNMENT_RIGHT
+	_text(Vector2(from, edge.y - 38.0), unit, 22, INK, aligned, 130.0)
+	for i in under.size():
+		_text(Vector2(from, edge.y + 52.0 + i * 28.0), under[i], 22, INK, aligned, 130.0)
 
 
 ## At the edge of the screen, pointing the way to turn to something out of view.
@@ -327,9 +384,9 @@ func _ring(from: Vector3, way: Vector3, half_angle: float, colour: Color, width:
 ## The radar's mark on the chosen target, and above the picture what the aircraft's radar missiles in the air are doing.
 func _draw_radar(plane: Aircraft) -> void:
 	var radar := plane.radar
-	var box := Rect2(size - SCOPE - SCOPE_EDGE, SCOPE)
+	var frame := Rect2(size - FRAME_SIZE - Vector2.ONE * FRAME_EDGE, FRAME_SIZE)
 	if not player.inside(): # there it is on one of the screens
-		RadarScope.draw(self, box, plane)
+		RadarScope.draw(self, _draw_frame(frame), plane)
 	if radar.mode == Radar.Mode.ACM and not radar.helmet_aimed: # the helmet sight shows where that one is
 		_draw_acm_zone(plane)
 	var marked := radar.target() # null in search, which like War Thunder marks its choice only on the picture
@@ -343,9 +400,9 @@ func _draw_radar(plane: Aircraft) -> void:
 	for child in plane.heat.get_children():
 		var missile := child as RadarMissile
 		if missile != null and missile.shooter == plane:
-			_text(box.position + Vector2(0.0, -12.0 - 20.0 * line), "%s  %s  %.1f km" % [missile.spec.title,
+			_text(frame.position + Vector2(0.0, -12.0 - 20.0 * line), "%s  %s  %.1f km" % [missile.spec.title,
 					"ACTIVE" if missile.homing else "GUIDED" if missile.linked else "ALONE",
-					missile.position.distance_to(missile.point) / 1000.0], 14, SEEKER if missile.homing else INK, HORIZONTAL_ALIGNMENT_RIGHT, SCOPE.x)
+					missile.position.distance_to(missile.point) / 1000.0], 14, SEEKER if missile.homing else INK, HORIZONTAL_ALIGNMENT_RIGHT, FRAME_SIZE.x)
 			line += 1
 
 
@@ -412,20 +469,9 @@ func _draw_warning() -> void:
 
 func _draw_instruments(plane: Aircraft) -> void:
 	var model := plane.model
-	var lines := [] if player.inside() else [
-		"Speed     %d km/h" % roundi(model.velocity.length() * 3.6),
-		"Mach      %.2f" % (model.velocity.length() / FlightModel.SPEED_OF_SOUND),
-		"Altitude  %d m" % roundi(model.position.y),
-		"Climb     %+d m/s" % roundi(model.velocity.y),
-		"Load      %.1f g" % model.g_load,
-	]
-	lines.append_array([
-		"Throttle  %s" % ("Afterburner" if model.afterburner() else "0 %, brakes" if model.braking and model.on_wheels() \
-				else "%d %%" % roundi(model.throttle * 100.0)),
-		"Fuel      %d kg%s" % [roundi(model.total_fuel()), _fuel_time(model)],
-		"Flaps     %s" % _flaps_text(model),
-		"Gear      %s" % _gear_text(model),
-	])
+	var lines := ["Flaps     %s" % _flaps_text(model), "Gear      %s" % _gear_text(model)]
+	if player.inside(): # outside they are under the munitions
+		lines = ["Throttle  %s" % _throttle_text(model), "Fuel      %s" % _fuel_text(model)] + lines
 	if model.spec.air_brake_drag > 0.0:
 		lines.append("Air brake  %s" % _air_brake_text(model))
 	if model.spec.chute_drag_area > 0.0:
@@ -473,7 +519,7 @@ func _draw_damage(plane: Aircraft) -> void:
 	var damage := plane.damage_model
 	if damage == null:
 		return
-	var middle := Vector2(0.0, size.y) + JET_PLACE
+	var middle := Vector2(0.0 if player.inside() else FRAME_SIZE.x + FRAME_EDGE, size.y) + JET_PLACE
 	var place := Transform2D(0.0, Vector2.ONE * JET_SCALE, 0.0, middle)
 	for inside: bool in [false, true]:
 		for part: DamageModel.Part in damage.parts.values():
@@ -493,6 +539,14 @@ func _draw_damage(plane: Aircraft) -> void:
 		var flashing := warnings[i].ends_with("FIRE") and Time.get_ticks_msec() % 500 < 200
 		if not flashing:
 			_text(middle + Vector2(76.0, 88.0 - (warnings.size() - 1 - i) * 22.0), warnings[i], 17, WARNING)
+
+
+func _throttle_text(model: FlightModel) -> String:
+	return "Afterburner" if model.afterburner() else "0 %, brakes" if model.braking and model.on_wheels() else "%d %%" % roundi(model.throttle * 100.0)
+
+
+func _fuel_text(model: FlightModel) -> String:
+	return "%d kg%s" % [roundi(model.total_fuel()), _fuel_time(model)]
 
 
 ## How long the fuel lasts at this throttle, leaks left out.
@@ -533,6 +587,6 @@ func _text(at: Vector2, text: String, font_size: int, colour: Color,
 ## Text with a dark edge, on any Control that is being drawn.
 static func write(on: Control, at: Vector2, text: String, font_size: int, colour: Color,
 		alignment := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	var font := on.get_theme_default_font()
+	var font: Font = on.get_theme_default_font() if on is HelmetDisplay else FONT # the helmet has War Thunder's look
 	on.draw_string_outline(font, at, text, alignment, width, font_size, 5, Color(0.0, 0.0, 0.0, 0.55))
 	on.draw_string(font, at, text, alignment, width, font_size, colour)

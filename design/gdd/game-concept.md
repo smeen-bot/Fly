@@ -7,6 +7,11 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 
 - The game opens on a main menu (`src/game/menu.tscn`): the sandbox, the missions Scramble and Hold the Line, the Fortun valley, or quit. Esc pauses, and the
   pause panel leads back to the menu.
+- Look ("Cockpit screens", Andrew's pick of ten on 2027-01-01): the menus are the green screen in an F-16AM's dark front panel (`gauge_panel.gd`, `crt.gdshader`).
+  The panel is a picture of a 3D model; its needles and caution light move. In the chase view two small cockpit screens show the munitions and the radar,
+  and scales show speed and altitude. All of it stays near-black, with the green screen as the brightest thing.
+- Settings (`src/game/settings.gd`, `settings_screen.gd`): volumes, radio text, full screen, clouds, field of view, mouse speed and direction, enemies in the Fortun valley,
+  and the list of keys. Kept in `user://settings.cfg`, except the enemies.
 - Mission "Scramble" (`src/game/scramble.gd`): a briefing, then the player starts on the runway while three Tu-95 bombers
   come in from 50 km west, over the North Sea, with two MiG-29s beside them. About 4 minutes until they arrive.
   - Won when every bomber is down. Lost when one comes within 600 m of the base, which is then bombed, or when the player
@@ -127,7 +132,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   - The AIM-9M shuts its eye when it sees a flare and coasts for up to 3 s. The R-73 narrows its view instead.
   - Missiles add weight and drag until fired. The jet without them flies as it was tuned.
   - In the cockpit view the helmet points the seeker, up to the same 40 degrees off the nose. A radar lock goes before it. In the chase view it looks along the nose, as before.
-- Loadout (`src/combat/loadout.gd`, screen `src/game/loadout_screen.gd`): the Loadout button in the main menu opens a screen with the jet from below, its ten
+- Loadout (`src/combat/loadout.gd`, screen `src/game/loadout_screen.gd`): the Loadout button in the main menu opens a screen with the jet from above, its ten
   places and what fits on the chosen one. The choice counts in every mode. Loadouts are saved by name in `user://loadouts.json`; "Air to air" and "Ground attack" are built in.
   - What fits where is from War Thunder's file of the Norwegian F-16AM. So are the limits: 5,420 kg in all, 3,000 kg a side, 2,000 kg difference.
     Laser bombs that cannot do without it need the targeting pod, wing tanks come in pairs, and three AGM-65D leave no room for another Maverick on the inner pylon beside them.
@@ -153,7 +158,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     shoot. The gun destroys IFVs and other light vehicles
     with about a second of good hits, but does nothing to tanks and buildings.
   - Not in: Mavericks' own seeker picture, damage to the player's own base, unlocking weapons.
-- The row at the bottom of the screen lists the munitions and flares left, with the one Space launches lit.
+- The left cockpit screen in the chase view lists the munitions and flares left, with the one Space launches lit.
   The pause menu lists the controls (`CONTROLS` in `src/game/sortie.gd`). They cannot be changed there.
 - Left Alt is the combo key: with it held, other keys get a second job (`_unhandled_input` in
   `src/game/player_pilot.gd`). Q and E do not yaw while it is held.
@@ -255,7 +260,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     lifts off after 510 m with everything loaded.
   - Only enemies and the strip in the row the jet is in get an icon or an arrow (Andrew, 2026-12-31). What the pod looks at keeps its brackets in any row.
   - Esc opens the pause menu that every mode has (`src/game/sortie.gd`). The jet has the chosen loadout.
-  - Without enemies: a switch in the main menu, and in the pause menu, where it starts the flight again. Kept until the game is closed.
+  - Without enemies: a switch in the settings, and in the pause menu, where it starts the flight again. Kept until the game is closed.
   - Later, once the landing feels good: a column that attacks the strip.
 
 ## Tuning

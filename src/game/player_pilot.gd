@@ -27,6 +27,8 @@ const COCKPIT_NEAR := 0.1
 
 ## Radians per pixel of mouse movement.
 @export var mouse_sensitivity := 0.0016
+## Moving the mouse up looks down, as with a stick.
+@export var invert_mouse := false
 @export var distance := 24.0
 @export var height := 6.0
 ## Throttle change per second.
@@ -206,6 +208,8 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var turn: Vector2 = -event.screen_relative * mouse_sensitivity * minf(fov / _wide_fov, 1.0) # no faster at high speed
+		if invert_mouse:
+			turn.y = -turn.y
 		if pod_view:
 			aircraft.pod.turn(turn)
 		elif Input.is_action_pressed("free_look"):

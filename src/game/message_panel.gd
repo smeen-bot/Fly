@@ -5,6 +5,7 @@ extends CenterContainer
 ## Seconds the buttons ignore a player still pressing fire or launch.
 const GUARD := 0.5
 const WIDTH := 620.0
+const TABLE_TYPE := 17
 
 var _box: PanelContainer
 
@@ -40,6 +41,7 @@ func open(title: String, text: String, choices: Dictionary[String, Callable], li
 		button.text = choice
 		button.disabled = true
 		button.pressed.connect(choices[choice])
+		button.mouse_entered.connect(button.grab_focus) # so that only one is lit
 		rows.add_child(button)
 		buttons.append(button)
 	show()
@@ -50,7 +52,8 @@ func open(title: String, text: String, choices: Dictionary[String, Callable], li
 			if is_instance_valid(button):
 				button.disabled = false
 		if is_instance_valid(buttons[0]):
-			buttons[0].grab_focus())
+			var under := buttons.filter(func(button: Button) -> bool: return button.is_hovered())
+			(buttons[0] if under.is_empty() else under[0]).grab_focus())
 
 
 func _table(list: Dictionary) -> GridContainer:
@@ -62,8 +65,10 @@ func _table(list: Dictionary) -> GridContainer:
 		var name_label := Label.new()
 		name_label.text = entry
 		name_label.modulate.a = 0.7
+		name_label.add_theme_font_size_override("font_size", TABLE_TYPE)
 		table.add_child(name_label)
 		var meaning := Label.new()
 		meaning.text = list[entry]
+		meaning.add_theme_font_size_override("font_size", TABLE_TYPE)
 		table.add_child(meaning)
 	return table

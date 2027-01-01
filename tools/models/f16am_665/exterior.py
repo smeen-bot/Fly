@@ -153,6 +153,14 @@ def stations(*spans):
     return out
 
 
+def canopy_line(z):
+    """The canopy's outline at z, from the sill up to the middle or the other way round, as oval() runs."""
+    sill = body_ring(z)[8]
+    line = oval(sill[0], max(GLASS_TOP(z) - sill[1], .001), float(np.interp(z, [-5.2, -4.2, HOOP, -2], [1.9, 2.15, 2.15, 2.0])))
+    line[:, 1] += sill[1]
+    return line
+
+
 def body():
     places = stations((NOSE, -7.3, 5), (-7.3, -5.5, 14), (-5.5, CANOPY_FRONT, 3), (CANOPY_FRONT, HOOP, 24), (HOOP, CANOPY_END, 12),
                       (CANOPY_END, -1.7, 3), (-1.7, DUCT_END, 6), (DUCT_END, 2.95, 26), (2.95, BODY_END, 20))
@@ -169,12 +177,7 @@ def body():
     glass, frame, rear = [], [], []
     for z in places:
         if CANOPY_FRONT <= z <= CANOPY_END:
-            ring = body_ring(z, inner)
-            sill = ring[inner - 1]
-            bulge = float(np.interp(z, [-5.2, -4.2, HOOP, -2], [1.9, 2.15, 2.15, 2.0]))
-            line = oval(sill[0], max(GLASS_TOP(z) - sill[1], .001), bulge)
-            line[:, 1] += sill[1]
-            (glass if z < HOOP + .001 else rear).append((resample(line, 17), z))
+            (glass if z < HOOP + .001 else rear).append((resample(canopy_line(z), 17), z))
             if abs(z - HOOP) < .001:
                 rear.append(glass[-1])
     rear.sort(key=lambda r: r[1])

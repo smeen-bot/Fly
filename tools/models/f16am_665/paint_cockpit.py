@@ -379,12 +379,20 @@ def main(out):
     rng = np.random.default_rng(665)
     # Light wear: hands dull the paint in patches.
     patches = np.tile(smooth_noise(rng, 1024, 14), (4, 4))
-    c = np.asarray(colour, np.float32) * (1 + .07 * patches[..., None])
-    r = np.asarray(rough, np.float32) + 16 * patches
+    # Hairline scratches, here and there: noise drawn out along two slants.
+    noisy = rng.normal(size=(panels.SHEET, panels.SHEET)).astype(np.float32)
+    scratches = np.zeros_like(noisy)
+    for along, across in ((1, 3), (2, -1)):
+        line = sum(np.roll(noisy, (k * along, k * across), (0, 1)) for k in range(24)) / 24 ** .5
+        scratches = np.maximum(scratches, np.clip((line - 2.9) / .8, 0, 1) * np.clip(patches * 2 + .3, 0, 1))
+    c = np.asarray(colour, np.float32) * (1 + .16 * patches[..., None]) + 46 * scratches[..., None]
+    r = np.asarray(rough, np.float32) - 14 + 34 * patches - 30 * scratches
     Image.fromarray(np.uint8(np.clip(c, 0, 255))).save(f"{out}/f16am_665_cockpit_color.png", optimize=True)
     orm = np.stack([np.full_like(r, 255), np.clip(r, 0, 255), np.zeros_like(r)], 2)
     Image.fromarray(np.uint8(orm)).save(f"{out}/f16am_665_cockpit_orm.png", optimize=True)
-    normal(np.asarray(relief.filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255, 5).save(f"{out}/f16am_665_cockpit_normal.png", optimize=True)
+    grain = np.tile(smooth_noise(rng, 1024, 1.3), (4, 4)) * .05 - scratches * .04  # sprayed paint is never quite smooth
+    grain *= np.asarray(rough, np.float32) > 130  # but glass is
+    normal(np.asarray(relief.filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255 + grain, 5).save(f"{out}/f16am_665_cockpit_normal.png", optimize=True)
     # The drum's strip, 0 to 9 from the top down.
     strip = Image.new("RGB", (192, 2880), (8, 8, 9))
     pen = ImageDraw.Draw(strip)

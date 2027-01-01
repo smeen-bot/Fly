@@ -1,21 +1,28 @@
 """Paints the F-16AM #665: colour, roughness and metal, and relief, for both sheets that layout.py lays out.
 
-Run by build.py's instructions: uv run --with numpy --with pillow python paint.py SKIN.npz OUT_FOLDER
+Run by build.py's instructions, after bake.py: uv run --with numpy --with pillow python paint.py SKIN.npz OUT_FOLDER
+It works through each sheet in bands, a few at a time, since a whole sheet does not fit in memory.
 Everything here is drawn from scratch. Markings were placed by measuring photos of the real jet; the lettering is our own.
 Panel lines, rivets and wear are our own invention in the style of the type, not a copy of a drawing.
 """
 import math
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from layout import METAL_AT, PLAIN, REGIONS, SHEETS
+from layout import METAL_AT, REGIONS, SHEETS
 
-GREY = np.array([143, 147, 150], np.float32)
+FINER = 2        # the sheets are painted at this many times the size they are laid out at
+BAND, MARGIN = 512, 12  # rows painted at once, and the rows beyond them that soft edges and relief need
+WORKERS = 4
+GREY = np.array([136, 141, 145], np.float32)
 RADOME = np.array([124, 127, 128], np.float32)
 RED, WHITE, BLACK, ORANGE = (196, 38, 34), (226, 228, 226), (44, 48, 52), (214, 116, 78)
 RING, FLAG_BLUE = (62, 82, 112), (44, 56, 92)
+GRIME, PRIMER, BARE = np.array([58, 52, 46], np.float32), np.array([146, 146, 112], np.float32), np.array([176, 177, 176], np.float32)
 rng = np.random.default_rng(665)
 
 # --- Lettering: every glyph as strokes on a grid 4 wide and 6 high, corners cut like a stencil machine's ---
@@ -201,10 +208,11 @@ def markings():
 
 # --- Working on the sheets ---
 
-def spread(triangles, size):
-    """Which texel shows which point of the jet: for every covered texel its place, position and normal."""
-    where = np.full((size, size), -1, np.int32)
-    keep = []
+def spread(triangles, size, first, last):
+    """Which texel shows which point of the jet: for every covered texel of rows first to last its place, position and normal."""
+    where = np.full((last - first, size), -1, np.int32)
+    triangles = triangles.copy()
+    triangles[:, :, 1] -= first
     for t, tri in enumerate(triangles):
         uv = tri[:, :2]
         a, b, c = uv
@@ -212,7 +220,9 @@ def spread(triangles, size):
         if abs(area) < .02:
             continue
         x0, y0 = np.maximum(np.floor(uv.min(0) - 1).astype(int), 0)
-        x1, y1 = np.minimum(np.ceil(uv.max(0) + 1).astype(int), size - 1)
+        x1, y1 = np.minimum(np.ceil(uv.max(0) + 1).astype(int), (size - 1, last - first - 1))
+        if y1 < y0:
+            continue
         gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
         w1 = ((gx - a[0]) * (c[1] - a[1]) - (gy - a[1]) * (c[0] - a[0])) / area
         w2 = ((b[0] - a[0]) * (gy - a[1]) - (b[1] - a[1]) * (gx - a[0])) / area
@@ -232,7 +242,7 @@ def spread(triangles, size):
     w1 = ((px - a[:, 0]) * (c[:, 1] - a[:, 1]) - (py - a[:, 1]) * (c[:, 0] - a[:, 0])) / area
     w2 = ((b[:, 0] - a[:, 0]) * (py - a[:, 1]) - (b[:, 1] - a[:, 1]) * (px - a[:, 0])) / area
     got = tri[:, 0, 2:] * (1 - w1 - w2)[:, None] + tri[:, 1, 2:] * w1[:, None] + tri[:, 2, 2:] * w2[:, None]
-    return ys, xs, got[:, :3].astype(np.float32), got[:, 3:].astype(np.float32)
+    return ys + first, xs, got[:, :3].astype(np.float32), got[:, 3:].astype(np.float32)
 
 
 GRID = rng.random((64, 64, 64), np.float32)
@@ -257,26 +267,28 @@ def noise(p, scale):
 class Skin:
     """The texels of one sheet with what the panel work does to them."""
 
-    def __init__(self, sheet, triangles):
-        self.size, self.scale = SHEETS[sheet]
-        self.ys, self.xs, self.p, self.n = spread(triangles, self.size)
+    def __init__(self, sheet, triangles, first, last):
+        size, scale = SHEETS[sheet]
+        self.size, self.scale = size * FINER, scale * FINER
+        self.ys, self.xs, self.p, self.n = spread(triangles * np.array([FINER, FINER, 1, 1, 1, 1, 1, 1], np.float32), self.size, first, last)
         self.x, self.y, self.z = self.p.T
         count = len(self.ys)
         self.groove, self.rivet = np.zeros(count, np.float32), np.zeros(count, np.float32)
         self.dirt, self.tone = np.zeros(count, np.float32), np.zeros(count, np.float32)
-        self.seal = np.zeros(count, np.float32)
+        self.seal, self.wear, self.leak = (np.zeros(count, np.float32) for _ in range(3))
         self.region = {}
         for name, (s, left, top, right, down, a, b) in REGIONS.items():
             if s == sheet:
-                self.region[name] = (left, top)
+                self.region[name] = (left * FINER, top * FINER)
 
     def within(self, name, width, height):
         left, top = self.region[name]
+        width, height = width * FINER, height * FINER
         return np.nonzero((self.xs >= left - 6) & (self.xs < left + width) & (self.ys >= top - 6) & (self.ys < top + height))[0]
 
     def line(self, at, away, along, width=.0045, rivets=.045, seal=0.0):
         """A joint where away is 0, with a row of fasteners on both sides. at: indices; away, along: metres."""
-        near = np.abs(away) < .05
+        near = np.abs(away) < .12
         deep = rng.uniform(.45, 1.0)
         at, away, along = at[near], np.abs(away[near]), along[near]
         texel = 1 / self.scale
@@ -284,8 +296,9 @@ class Skin:
         self.groove[at] = np.maximum(self.groove[at], cut)
         if seal:
             self.seal[at] = np.maximum(self.seal[at], np.clip((.007 + texel * .5 - away) / texel, 0, 1) * seal)
-        self.dirt[at] = np.maximum(self.dirt[at], np.exp(-(away / .016) ** 2) * .5 * deep)
+        self.dirt[at] = np.maximum(self.dirt[at], (np.exp(-(away / .014) ** 2) * .60 + np.exp(-away / .030) * .22) * deep)
         if rivets:
+            self.wear[at] = np.maximum(self.wear[at], np.exp(-((away - .018) / .012) ** 2) * .35)
             d = np.hypot(away - .018, (along / rivets - np.round(along / rivets)) * rivets)
             self.rivet[at] = np.maximum(self.rivet[at], np.clip((.0035 + texel * .5 - d) / texel, 0, 1))
 
@@ -301,6 +314,13 @@ class Skin:
             d = np.hypot(inner, (along / rivets - np.round(along / rivets)) * rivets)
             self.rivet[at] = np.maximum(self.rivet[at], np.clip((.0035 + texel * .5 - d) / texel, 0, 1))
         self.tone[at[away < 0]] += tone
+        self.wear[at] = np.maximum(self.wear[at], np.exp(-(np.abs(away) / .009) ** 2) * (1 if rivets else .6))
+        # What seeps out of it runs aft and spreads.
+        for strong, across, far, wide in zip(rng.uniform(-.6, 1, 2), rng.uniform(.1, .9, 2), rng.uniform(.12, .5, 2), rng.uniform(.006, .02, 2)):
+            if strong > 0:
+                behind, beside = a - a1, b - (b0 + (b1 - b0) * across)
+                run = (behind > 0) * np.exp(-np.maximum(behind, 0) / far) * np.exp(-(beside / (wide * (1 + 3 * np.maximum(behind, 0)))) ** 2)
+                self.leak[at] = np.maximum(self.leak[at], run * strong)
 
 
 def body_panels(skin):
@@ -410,37 +430,55 @@ def tail_panels(skin):
     skin.hatch(i, z, y, 4.15, 4.8, .82, 1.06, tone=1.5)
 
 
-def finish(skin, sheet):
-    """From panel work to colour, roughness and height for each texel."""
-    p = skin.p
-    n = len(p)
-    broad, middle, fine = noise(p, (1.1, 1.1, 1.6)), noise(p, (.22, .22, .35)), noise(p, (.02, .02, .03))
-    streaks = noise(p, (.035, .035, .9))                       # dragged back by the air
+def smooth(x, low, high):
+    t = np.clip((x - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def finish(skin, sheet, baked):
+    """From panel work to colour, roughness, metal, sky and height for each texel. baked: bake.py's sky and edges, 0 to 1."""
+    p, n = skin.p, len(skin.p)
+    sky, edge = baked
+    if sheet == "body":  # the air brakes' inner faces share the outer ones' place, and would make them as dark
+        sky = np.where((p[:, 2] > 5.55) & (np.abs(p[:, 0]) > .5), np.maximum(sky, .85), sky)
+    broad, middle, patchy, fine = noise(p, (1.1, 1.1, 1.6)), noise(p, (.22, .22, .35)), noise(p, (.06, .06, .08)), noise(p, (.02, .02, .03))
+    grain = noise(p, .0045)
+    bent = p + np.stack([noise(p + k, .05) + .5 * noise(p + k, .017) for k in (3, 7, 11)], 1) * .09  # for blots without straight sides
+    streaks = noise(p, (.035, .035, .9)) * .65 + noise(p, (.011, .011, .5)) * .35  # dragged back by the air
+    hair = noise(p, (.0045, .0045, .30)) * noise(p, (.09, .09, .25))               # fine scratches, in places
+    runs = noise(p, (.03, .7, .03)) * np.abs(skin.n[:, 0])                         # rain, down the sides
     colour = np.tile(GREY, (n, 1))
     radome = (p[:, 2] < -5.515) if sheet == "body" else np.zeros(n, bool)
     colour[radome] = RADOME
     # Each panel is a little lighter or darker than its neighbours: whole cells between the joints.
     cells = (np.digitize(p[:, 2], [-5.5, -4.62, -3.62, -2.98, -1.98, -1.42, -.62, .32, 1.18, 2.12, 2.98, 3.92, 4.86, 5.62]) * 7
              + np.digitize(p[:, 1], [-.8, -.56, -.2, .13, .31, .47, 1.78, 2.42, 2.9]) * 131 + np.digitize(np.abs(p[:, 0]), [.33, .62, 1.02, 1.95, 2.75, 3.56]) * 31 + (p[:, 0] > 0) * 977)
-    tones = rng.normal(0, 1.6, 4096)
-    shade = tones[cells % 4096] + skin.tone + (broad - .5) * 9 + (middle - .5) * 5 + (fine - .5) * 3 + (streaks - .5) * 7
+    tones = rng.normal(0, 2.6, 4096)
+    # Paint touched up by hand, a shade off and duller than what it covers.
+    touched = smooth(noise(bent, .19) * .6 + noise(bent, .07) * .4, .60, .67) * smooth(broad, .35, .6)
+    shade = tones[cells % 4096] + skin.tone * 1.5 + (broad - .5) * 12 + (middle - .5) * 9 + (patchy - .5) * 7 + (fine - .5) * 4 + (streaks - .5) * 16 + touched * 7
     shade[radome] *= .5
+    # Grime: in the joints, where little rain and air reach, and what runs and is blown back from it.
+    dirt = skin.dirt * (.08 + .5 * middle * streaks + .25 * streaks) + skin.leak * (.2 + .5 * streaks) + (1 - sky) * .22 * (.5 + patchy) + smooth(runs, .55, .9) * .10
     # Soot and heat towards the engine, grime on the belly, footmarks at the wing roots.
     if sheet == "body":
         rear = np.clip((p[:, 2] - 4.2) / 2.2, 0, 1)
-        belly = np.clip((-p[:, 1] - .45) / .5, 0, 1) * (p[:, 2] > -3.6)
-        shade -= rear * (5 + 10 * streaks) + belly * (3 + 13 * streaks * middle * 1.6)
-        gun = np.clip(1 - np.abs(p[:, 1] - .17) / .16, 0, 1) * np.clip(1 - (p[:, 2] + 3.3) / 2.2, 0, 1) * (p[:, 2] < -3.2) * (p[:, 0] < 0)
+        belly = np.clip((-p[:, 1] - .45) / .5, 0, 1) * (p[:, 2] > -3.6) * np.clip(-skin.n[:, 1] + .3, 0, 1)
+        gun = np.clip(1 - np.abs(p[:, 1] - .17) / .16, 0, 1) * np.clip(1 - (p[:, 2] + 3.3) / 2.2, 0, 1) * (p[:, 2] < -1.1) * (p[:, 2] > -3.5) * (p[:, 0] < 0)
         walk = (np.abs(p[:, 0]) < 1.7) * (p[:, 1] > -.02) * np.clip(1 - np.abs(p[:, 2] - .6) / 1.8, 0, 1)
-        shade -= walk * middle * 7 + gun * 6
-    grime = skin.dirt * (.35 + .9 * middle) * (.6 + .8 * streaks)
-    colour += shade[:, None] * np.array([1, 1, .97], np.float32)
-    colour *= (1 - .11 * grime)[:, None]
-    rough = .50 + (broad - .5) * .10 + (middle - .5) * .10 + grime * .12
+        dirt += rear * (.06 + .28 * streaks ** 2) + belly * (.05 + .55 * streaks * middle) + gun * (.10 + .25 * streaks) + walk * smooth(patchy * .6 + middle * .4, .5, .75) * .16
+        x = np.abs(p[:, 0])
+        flap = (x > 1.0) & (x < 3.55) & (np.abs(p[:, 1]) < .3)
+        hinge = p[:, 2] - (2.95 - np.interp(x, [1.07, 3.54], [.80, .41]))
+        dirt += flap * np.clip(hinge * 60, 0, 1) * np.exp(-np.maximum(hinge, 0) / .22) * .35 * streaks
+    dirt = np.clip(dirt, 0, .85)
+    colour += shade[:, None] * np.array([1, 1, .96], np.float32)
+    rough = .47 + (broad - .5) * .12 + (middle - .5) * .16 + (patchy - .5) * .10 + (streaks - .5) * .12 + touched * .07 + (grain - .5) * .05
     rough[radome] += .05
     metal = np.zeros(n, np.float32)
-    height = -skin.groove * 1.0 - skin.rivet * .45 + (fine - .5) * .05
-    # Markings go over the paint and under the dirt in the joints. They are worn like the rest.
+    # Joints, rivets, the skin's slight waves between its frames, and the grain of sprayed paint.
+    height = -skin.groove * 1.6 - skin.rivet * .8 + (middle - .5) * 1.4 + (patchy - .5) * .30 + (fine - .5) * .12 + (grain - .5) * .16
+    # Markings go over the paint and under the dirt. They are worn like the rest.
     for where, facing, decal, flip in MARKS:
         if where != sheet:
             continue
@@ -452,16 +490,32 @@ def finish(skin, sheet):
         i = np.nonzero((np.hypot(p[:, 0] + 3.2, p[:, 2] - 1.80) < .21) & (skin.n[:, 1] > .5))[0]
         wing = roundel(.205)
         stamp(colour, rough, i, wing, p[i, 2] - 1.80, p[i, 0] + 3.2, skin.scale, middle, streaks)
-    colour *= (1 - .27 * skin.groove - .10 * skin.rivet)[:, None]
+        for x0, turn in ((1.75, 40), (3.1, 40), (4.1, 40)):  # along the front flaps, read by who stands before the wing
+            for side in (1, -1):
+                c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn)) * side
+                a, b = p[:, 0] - x0 * side, p[:, 2] - (2.95 - 4.97 + .8391 * x0 + .22)
+                i = np.nonzero((np.hypot(a, b) < .2) & (skin.n[:, 1] > .5))[0]
+                stamp(colour, rough, i, NO_STEP, -(a[i] * c + b[i] * d), b[i] * c - a[i] * d, skin.scale, middle, streaks)
+    scratch = smooth(hair, .50, .58)
+    colour += (scratch * 9)[:, None]
+    rough -= scratch * .10
+    height -= scratch * .12
+    colour *= (1 - .30 * skin.groove - .16 * skin.rivet)[:, None]
     colour = colour * (1 - .72 * skin.seal[:, None]) + np.array([40, 43, 47]) * .72 * skin.seal[:, None]
-    # Chips down to primer and bare metal on front edges and round the fasteners people open.
-    if sheet == "body":
-        x = np.abs(p[:, 0])
-        edge = (x > 1.35) & (np.abs(p[:, 2] - (2.95 - 4.97 + .8391 * x)) < .035)
-        chip = edge & (noise(p, .012) * .6 + noise(p, .05) * .4 > .70)
-        colour[chip] = (164, 166, 166)
-        rough[chip], metal[chip] = .4, .8
-    return np.clip(colour, 0, 255), np.clip(rough, .3, .8), metal, height
+    colour += (GRIME - colour) * dirt[:, None]
+    rough += dirt * .28
+    # Worn through to the primer and the bare metal: on sharp edges, round hatches that are opened often, and on a few rivets.
+    speckle = noise(p, .011) * .45 + noise(p, .034) * .35 + patchy * .20
+    worn = np.maximum(edge * .88, skin.wear * .72) + np.clip(skin.rivet * 1.2, 0, 1) * .3
+    worn[radome] = 0
+    through = worn * .55 + speckle - .5
+    primer, bare = smooth(through, .47, .52), smooth(through, .53, .57)
+    colour += (PRIMER - colour) * (primer * .6)[:, None]
+    colour += (BARE * (.85 + .25 * grain)[:, None] - colour) * bare[:, None]
+    rough += (.34 + (grain - .5) * .15 - rough) * bare
+    metal = bare * .75
+    height -= bare * .35 + primer * .15
+    return np.clip(colour, 0, 255), np.clip(rough, .24, .9), metal, .35 + .65 * sky, height
 
 
 def stamp(colour, rough, i, decal, s, y, scale, middle, streaks):
@@ -490,62 +544,125 @@ def bleed(image, filled, steps=10):
 
 def metals(sheet_image):
     """The engine's bare metal, in four strips: ring, one petal, plain dark metal, and the inside."""
-    left, top, width, height = METAL_AT
+    left, top, width, height = (k * FINER for k in METAL_AT)
     v, u = np.mgrid[0:height, 0:width].astype(np.float32)
     u, v = u / width, v / height
     flat = lambda a, b, seed: noise(np.stack([u.ravel() * a + seed, v.ravel() * b, np.zeros(u.size)], 1).astype(np.float32), 1.0).reshape(u.shape)
-    ring = np.stack([150 - 18 * u, 146 - 26 * u, 138 - 38 * u], 2) + (flat(3, 60, 1)[..., None] - .5) * 26
+    # Titanium coloured by heat: straw, then purple and blue, in uneven bands along it.
+    heat = lambda at: np.exp(-((u + (flat(3, 9, 11) - .5) * .22 - at) / .10) ** 2)[..., None]
+    stain = lambda part: part + heat(.30) * np.array([14, 5, -14]) + heat(.50) * np.array([2, -7, 5]) + heat(.66) * np.array([-12, -4, 9])
+    soot = smooth(flat(7, 24, 12) * .6 + flat(20, 40, 13) * .4, .35, .8)[..., None]
+    scrape = smooth(flat(6, 260, 14) * flat(9, 12, 15), .5, .6)
+    ring = stain(np.stack([168 - 18 * u, 162 - 24 * u, 152 - 30 * u], 2)) + (flat(3, 60, 1)[..., None] - .5) * 30 - soot * 30
     ring *= 1 - .35 * (np.abs(u - .5) < .008)[..., None]
     cross = np.abs(v - .5) * 2
-    petal = np.stack([96 - 44 * u, 90 - 44 * u, 86 - 42 * u], 2) + (flat(5, 14, 2)[..., None] - .5) * 30 + (flat(30, 5, 3)[..., None] - .5) * 12
+    petal = stain(np.stack([142 - 50 * u, 134 - 50 * u, 126 - 48 * u], 2)) * (1 - soot * .38) + (flat(5, 14, 2)[..., None] - .5) * 30 + (flat(30, 5, 3)[..., None] - .5) * 12
     petal *= (1 - .35 * np.clip((cross - .72) / .2, 0, 1) - .3 * (np.abs(u - .36) < .006) - .3 * (np.abs(u - .70) < .006))[..., None]
     plain = np.full((height, width, 3), 62, np.float32) + (flat(6, 6, 4)[..., None] - .5) * 16
     inside = np.stack([40 + 62 * u, 36 + 54 * u, 33 + 47 * u], 2) * (.8 + .4 * flat(4, 40, 5))[..., None]
-    for k, (part, rough, metal) in enumerate(((ring, .34, 1.0), (petal, .44, .9), (plain, .45, .85), (inside, .75, .3))):
+    for k, (part, rough, metal) in enumerate(((ring, .34, 1.0), (petal, .42, .72), (plain, .45, .8), (inside, .75, .3))):
         y = top + k * height
         sheet_image[y:y + height, left:left + width, :3] = part
-        sheet_image[y:y + height, left:left + width, 3] = 255 * (rough + (flat(8, 8, 6 + k) - .5) * .12)
-        sheet_image[y:y + height, left:left + width, 4] = 255 * metal
+        sheet_image[y:y + height, left:left + width, 3] = 255 * (rough + (flat(8, 8, 6 + k) - .5) * .16 + soot[..., 0] * .16 - scrape * .08)
+        sheet_image[y:y + height, left:left + width, 4:7] = 255 * metal, 0, 255
+        sheet_image[y:y + height, left:left + width, 5] = (flat(160, 160, 20 + k) - .5) * .5 + (flat(9, 20, 30 + k) - .5) * 2 - scrape * .2
+        if k == 1:  # the petal's stiffeners and the joints across it
+            sheet_image[y:y + height, left:left + width, 5] += 2.5 * (smooth(cross, .62, .70) - smooth(cross, .76, .84)) - 1.5 * ((np.abs(u - .36) < .005) | (np.abs(u - .70) < .005))
+
+
+def paint(job):
+    """One band of a sheet, as pictures of colour, of sky, roughness and metal, and of relief."""
+    global rng
+    source, sheet, start = job
+    rng = np.random.default_rng(665)  # the same luck for every band, or joints would change from one to the next
+    size = SHEETS[sheet][0] * FINER
+    first, last = max(0, start - MARGIN), min(size, start + BAND + MARGIN)
+    skin = Skin(sheet, np.load(source)[sheet], first, last)
+    if sheet == "body":
+        body_panels(skin)
+        wing_panels(skin)
+    else:
+        tail_panels(skin)
+    with Image.open(Path(source).with_name(f"baked_{sheet}.png")) as picture:
+        baked = np.asarray(picture.convert("RGB").resize((size, last - first), Image.BILINEAR, (0, first / FINER, size / FINER, last / FINER)), np.float32)
+    baked = (baked[skin.ys - first, skin.xs, :2] / 255).T
+    colour, rough, metal, sky, height = finish(skin, sheet, baked)
+    image = np.zeros((last - first, size, 7), np.float32)
+    filled = np.zeros((last - first, size), bool)
+    filled[skin.ys - first, skin.xs] = True
+    image[skin.ys - first, skin.xs] = np.column_stack([colour, rough * 255, metal * 255, height, sky * 255])
+    if sheet == "tail":
+        whole = np.zeros((size, size, 7), np.float32)
+        metals(whole)
+        left, top, width, high = (k * FINER for k in METAL_AT)
+        there = np.zeros((size, size), bool)
+        there[top:top + 4 * high, left:left + width] = True
+        there = there[first:last]
+        image[there], filled[there] = whole[first:last][there], True
+    image = bleed(image, filled)
+    image[image[..., :3].sum(2) == 0] = (*GREY, 128, 0, 0, 255)
+    # Relief to the slopes a normal map holds, y up.
+    h = image[..., 5] * 1.1
+    dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2
+    normal = np.stack([-dx, dy, np.ones_like(h)], 2)
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    normal = (normal * .5 + .5) * 255 + .5
+    keep = slice(start - first, start - first + min(BAND, size - start))
+    return [np.clip(part[keep], 0, 255).astype(np.uint8) for part in (image[..., :3], image[..., [6, 3, 4]], normal)]
+
+
+def tiles(out, size=1024):
+    """Two looks that repeat, for what has no place on the sheets: worn paint, and worn metal or rubber. Each material gives its own colour."""
+    luck = np.random.default_rng(665)
+    v, u = (np.mgrid[0:size, 0:size].astype(np.float32) + .5) / size
+
+    def bumps(across, down):
+        """Smooth noise from 0 to 1 with this many bumps each way, whole numbers so that it repeats."""
+        grid = luck.random((down, across), np.float32)
+        x, y = u * across, v * down
+        i, j = x.astype(int), y.astype(int)
+        fx, fy = x - i, y - j
+        fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+        at = lambda a, b: grid[(j + b) % down, (i + a) % across]
+        return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy
+    broad, middle, patchy, fine, grain = (bumps(k, k) for k in (4, 11, 29, 90, 300))
+    hair = bumps(5, 400) * bumps(7, 9)  # fine scratches both ways, in places
+    scratch = smooth(hair, .62, .74)
+    dirt = smooth(broad * .4 + middle * .35 + patchy * .25, .4, .9)
+    speckle = patchy * .35 + fine * .45 + middle * .2
+    chip = smooth(speckle, .82, .84)
+    tint = np.array([1, .96, .90], np.float32)
+    shade = .88 + (middle - .5) * .10 + (patchy - .5) * .07 + (fine - .5) * .05 + scratch * .05
+    colour = shade[..., None] * (1 - dirt[..., None] * .26 * tint[::-1])
+    rough = .78 + (middle - .5) * .22 + (fine - .5) * .12 + dirt * .18 - scratch * .16
+    save = lambda name, picture: Image.fromarray(np.clip(picture * 255, 0, 255).astype(np.uint8)).save(f"{out}/f16am_665_{name}.png")
+    save("bare_color", colour)
+    save("bare_orm", np.stack([1 - dirt * .2, rough, np.ones_like(rough)], 2))
+    save("worn_color", colour + (1 - colour) * chip[..., None])
+    save("worn_orm", np.stack([1 - dirt * .2, rough + (.5 - rough) * chip, chip], 2))
+    # Bevelled edges in the cockpit: dark or grey paint rubbed through to the metal, in stretches.
+    rubbed = smooth(middle * .35 + patchy * .45 + fine * .20, .54, .61)
+    for name, paint in (("black", (38, 41, 44)), ("grey", (96, 100, 104))):
+        ground = np.array(paint, np.float32) / 255 * (.8 + .4 * middle[..., None])
+        save(f"edge_{name}_color", ground + (np.array([.70, .70, .68], np.float32) * (.8 + .3 * fine[..., None]) - ground) * rubbed[..., None])
+    save("edge_orm", np.stack([np.ones_like(rough), .52 - rubbed * .18 + (fine - .5) * .12, rubbed], 2))
+    h = (grain - .5) * .22 + (fine - .5) * .25 + (patchy - .5) * .5 - scratch * .15 - chip * .5
+    normal = np.stack([(np.roll(h, 1, 1) - np.roll(h, -1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2, np.ones_like(h)], 2)
+    save("worn_normal", normal / np.linalg.norm(normal, axis=2, keepdims=True) * .5 + .5)
 
 
 def main():
     source, out = sys.argv[1:3]
-    skins = np.load(source)
-    for sheet, (size, scale) in SHEETS.items():
-        skin = Skin(sheet, skins[sheet])
-        if sheet == "body":
-            body_panels(skin)
-            wing_panels(skin)
-        else:
-            tail_panels(skin)
-        colour, rough, metal, height = finish(skin, sheet)
-        image = np.zeros((size, size, 6), np.float32)
-        filled = np.zeros((size, size), bool)
-        filled[skin.ys, skin.xs] = True
-        image[skin.ys, skin.xs] = np.column_stack([colour, rough * 255, metal * 255, height])
-        if sheet == "body":
-            x, y = PLAIN[1:]
-            image[y - 60:y + 60, x - 60:x + 60] = (*GREY, 128, 0, 0)
-            filled[y - 60:y + 60, x - 60:x + 60] = True
-        else:
-            metals(image)
-            left, top, width, high = METAL_AT
-            filled[top:top + 4 * high, left:left + width] = True
-        image = bleed(image, filled)
-        image[image[..., :3].sum(2) == 0] = (*GREY, 128, 0, 0)
-        name = f"{out}/f16am_665_{sheet}"
-        Image.fromarray(np.clip(image[..., :3], 0, 255).astype(np.uint8)).save(name + "_color.png")
-        orm = np.stack([np.full((size, size), 255, np.float32), image[..., 3], image[..., 4]], 2)
-        Image.fromarray(np.clip(orm, 0, 255).astype(np.uint8)).save(name + "_orm.png")
-        # Relief to the slopes a normal map holds, y up.
-        h = image[..., 5] * 1.1
-        dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2
-        normal = np.stack([-dx, dy, np.ones_like(h)], 2)
-        normal /= np.linalg.norm(normal, axis=2, keepdims=True)
-        Image.fromarray(((normal * .5 + .5) * 255 + .5).astype(np.uint8)).save(name + "_normal.png")
-        print(sheet, "texels", len(skin.ys))
+    tiles(out)
+    with ProcessPoolExecutor(WORKERS) as pool:
+        for sheet, (size, _) in SHEETS.items():
+            bands = list(pool.map(paint, [(source, sheet, start) for start in range(0, size * FINER, BAND)]))
+            for name, parts in zip(("color", "orm", "normal"), zip(*bands)):
+                Image.fromarray(np.concatenate(parts)).save(f"{out}/f16am_665_{sheet}_{name}.png")
+            print("painted", sheet)
 
 
 MARKS = markings()
+NO_STEP = Decal(-.18, .18, -.03, .03).text("NO STEP", -.165, -.02, .04, (78, 82, 86), stroke=.17)
 if __name__ == "__main__":
     main()

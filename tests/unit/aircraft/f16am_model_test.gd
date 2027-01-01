@@ -175,4 +175,4 @@ func test_import_keeps_the_paint_and_so_do_broken_off_pieces() -> void:
 		assert_array(used).contains(["f16am_665_body", "f16am_665_tail"])
 	var paint: StandardMaterial3D = _model.find_child("FlapLeft").mesh.surface_get_material(0)
 	for picture: Texture2D in [paint.albedo_texture, paint.normal_texture, paint.roughness_texture]:
-		assert_int(picture.get_width()).is_equal(4096)
+		assert_int(picture.get_width()).is_equal(8192)

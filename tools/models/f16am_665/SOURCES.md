@@ -4,6 +4,7 @@ This records what was used. It is not a legal opinion.
 
 ## Made for this project
 - All geometry: `exterior.py` and `mesh.py`, run by `build.py`. No mesh, texture or drawing by anyone else is loaded.
+- Where dirt gathers and edges wear: baked from the model by `bake.py`.
 - All textures: `paint.py` draws them from nothing, including the lettering, whose shapes are our own. No photo or screenshot is used as a texture, and no font file.
 
 ## References looked at
@@ -20,7 +21,7 @@ The references are git-ignored and are not part of the game.
 - 665, 5000 FLIGHT HOURS, No. 1 EPAF, BODØ MAS JULY 2004, the red and white wedge, the roundels on the body, the rescue arrow and the orange marks: redrawn from the photos of the real jet, with places measured on `_1.jpg` and `_3.jpg`.
 - The roundel on the left wing: placed by eye from the screenshots, since the photos do not show it. The crest they show beside 665 is left out.
 - Left out because they cannot be read: the small red lines above 5000, the small stencils on the nose, and a pale emblem on the right wing.
-- Panel lines, hatches, rivets, dirt and chips: invented in the style of the type.
+- Panel lines, hatches, rivets, NO STEP marks, dirt, leaks and chips: invented in the style of the type.
 
 ## Cockpit
 - Which instruments and panels there are, and roughly where: the published layout of the MLU cockpit (Lockheed's M1 pilot's guide, facts only, no drawing used) and the screenshots, compared by eye.

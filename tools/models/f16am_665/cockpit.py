@@ -15,6 +15,7 @@ import panels
 from mesh import to_blender
 
 EYE = np.array([0, .88, -3.90])
+EDGES = {"black": "edge_black", "grey": "edge_grey", "rail": "edge_grey", "seat": "edge_grey"}  # what bevels of these wear: paint rubbed down to the metal
 TILE = .35  # metres that one repeat of the plain textures covers
 
 
@@ -61,10 +62,10 @@ class Kit:
         c = min(chamfer, (x1 - x0) / 3, (y1 - y0) / 3, abs(d1 - d0) / 2)
         ring = lambda e, d: [(x0 + e, y0 + e, d), (x1 - e, y0 + e, d), (x1 - e, y1 - e, d), (x0 + e, y1 - e, d)]
         rows = [ring(0, d0), ring(0, d1 - c), ring(c, d1)]
-        for a, b in zip(rows, rows[1:]):
+        for a, b, look in zip(rows, rows[1:], (material, EDGES.get(material, material) if c < .002 else material)):
             for i in range(4):
                 j = (i + 1) % 4
-                self.poly([f.at(*p) for p in (a[i], a[j], b[j], b[i])], material)
+                self.poly([f.at(*p) for p in (a[i], a[j], b[j], b[i])], look)
         front = rows[-1]
         self.poly([f.at(*p) for p in front], "faces" if panel else material, panel and [panels.uv(panel, x + at[0], y + at[1]) for x, y, _ in front])
         self.poly([f.at(*p) for p in rows[0][::-1]], material)
@@ -226,8 +227,16 @@ def screw(kit, f, x, y, r=.0022):
 
 
 def mounted(kit, name, f, thick=.010):
-    """A panel as a plate standing on f, with everything on it."""
+    """A panel as a plate standing on f, with everything on it. It has to fit between the walls and the rails."""
     w, h, _ = panels.PANELS[name]
+    for x in (-w / 2, w / 2):
+        for y in np.linspace(-h / 2, h / 2, 9):
+            p = f.at(x, y, thick)
+            sill = exterior.body_ring(p[2])[8]
+            room = sill[0] - .004 if p[1] > sill[1] else inside(p[2], p[1], .014)  # half of what lies between wall and skin
+            if p[2] > RAIL_FRONT and sill[1] - .084 < p[1] < sill[1] + .004:
+                room = sill[0] - .034
+            assert abs(p[0]) < room, f"{name} sticks {abs(p[0]) - room:.3f} m into the wall or the rail at {p.round(3)}"
     kit.slab(f, -w / 2, w / 2, -h / 2, h / 2, -.012, thick, "black", name, .0016)
     controls(kit, f, name, thick)
 
@@ -249,6 +258,7 @@ def turning(f, x, y, d):
 
 FLOOR = -.14
 PANEL_Z = -4.475
+RAIL_FRONT = -4.43  # the rails end at the instrument panel
 
 
 def walls():
@@ -270,18 +280,28 @@ def walls():
         kit.rings(flip(floor), "grey", closed=False, caps=False)
         # The rail along the canopy's edge, with its bolts.
         rows = []
-        for z in places[1:]:
+        for z in [RAIL_FRONT] + [z for z in places if z > RAIL_FRONT + .02]:
             s = exterior.body_ring(z)[8]
             rows.append([np.array((side * x, y, z)) for x, y in ((s[0] - .004, s[1] + .004), (s[0] - .030, s[1] + .002), (s[0] - .034, s[1] - .004), (s[0] - .034, s[1] - .078), (s[0] - .028, s[1] - .084), (s[0] - .004, s[1] - .084))])
         kit.rings(rows, "rail")
-        for z in np.arange(-4.60, -3.12, .024):  # rivets
+        for z in np.arange(RAIL_FRONT + .014, -3.12, .024):  # rivets
             s = exterior.body_ring(z)[8]
             kit.round(Frame((side * (s[0] - .034), s[1] - .064, z), (-side, 0, 0)), 0, 0, [(.0032, 0), (.0026, .0010), (.0012, .0015)], "steel", 7)
-        for z in np.arange(-4.62, -3.12, .062):
+        for z in np.arange(RAIL_FRONT + .018, -3.12, .062):
             s = exterior.body_ring(z)[8]
             f = Frame((side * (s[0] - .034), s[1] - .024, z), (-side, .05, 0))
             kit.round(f, 0, 0, [(.0075, 0), (.0075, .0015), (.0058, .0018)], "steel", 14)
             kit.round(f, 0, 0, [(.0050, .0018), (.0050, .0050), (.0040, .0058)], "steel", 6)
+        # The canopy's frame as the pilot sees it. It covers the outside's own, which the game draws in another light.
+        rows = []
+        for z in np.linspace(exterior.CANOPY_FRONT + .02, exterior.HOOP, 34):
+            s = exterior.body_ring(z)[8]
+            line = exterior.canopy_line(z)
+            line = line[np.argsort(line[:, 1])]
+            up = [s + [-.016, -.030], s + [-.006, 0]] + [[float(np.interp(s[1] + y, line[:, 1], line[:, 0])) - .005, s[1] + y] for y in (.016, .030, .042)]
+            up.append([up[-1][0] + .008, up[-1][1] + .002])
+            rows.append([np.array((side * x, y, z)) for x, y in up])
+        kit.rings(rows, "black", closed=False, caps=False)
         # A grab handle on the rail, and the ribs that hold the wall.
         top = lambda z, inward, up: (side * (exterior.body_ring(z)[8][0] - inward), exterior.body_ring(z)[8][1] + up, z)
         kit.tube([top(-4.38, .036, -.030), top(-4.375, .066, -.022), top(-4.35, .074, -.018), top(-4.13, .076, -.018), top(-4.105, .068, -.022), top(-4.10, .036, -.030)], .0062, "steel", 12)
@@ -292,20 +312,33 @@ def walls():
             rows = [[np.array((side * (inside(z, y) - e), y, z + w)) for e, w in ((0, -.014), (.016, -.012), (.016, .012), (0, .014))] for y in np.linspace(.22, exterior.body_ring(z)[8][1] - .06, 6)]
             kit.rings(rows, "grey")
     # The dark front of the leg wells, and the bulkhead behind the seat.
-    for k, z in ((0, -5.06), (-1, exterior.HOOP - .03)):
+    for k, z in ((0, -5.06), (-1, places[-1])):
         edge = upper[k] + lower[k][1:]  # right along the wall, so that no gap shows
         kit.poly([(x, y, z) for x, y, _ in edge] + [(-x, y, z) for x, y, _ in edge[::-1]], "black")
+    deck_end(kit)
     kit.build("CockpitTub")
+
+
+def deck_end(kit):
+    """Closes the hull behind the seat, up to the deck. It is hollow, and the engine's fire would show. A little higher than the deck, so that no slit is left."""
+    z = exterior.HOOP - .004
+    half = [(x, y + .006) for x, y in exterior.body_ring(z)[:9]]  # from the middle out to the sill
+    half.append((half[-1][0], .45))
+    kit.poly([(x, y, z) for x, y in half] + [(-x, y, z) for x, y in half[:0:-1]], "black")
+
+
+def brow(z):
+    """The glare shield at z: how high it is in the middle and at its edge, and half its width."""
+    s = exterior.body_ring(z)[8]
+    return float(np.interp(z, [-5.10, -4.8, -4.6, -4.455], [.505, .605, .655, .682])), s[1] + .004, s[0] - .012
 
 
 def glareshield(kit):
     places = list(np.linspace(-5.10, -4.455, 12))
-    crest = lambda z: float(np.interp(z, [-5.10, -4.8, -4.6, -4.455], [.505, .605, .655, .682]))
     rows = []
     for z in places:
-        s = exterior.body_ring(z)[8]
-        w = s[0] - .012
-        rows.append([np.array((x * w, crest(z) - (crest(z) - s[1] - .004) * abs(x) ** 3.2, z)) for x in np.linspace(-1, 1, 33)])
+        top, edge, w = brow(z)
+        rows.append([np.array((x * w, top - (top - edge) * abs(x) ** 3.2, z)) for x in np.linspace(-1, 1, 33)])
     for d, z in ((.006, .008), (.020, .010), (.026, .004), (.026, -.06)):  # its padded lip
         rows.append([p + (0, -d, z) for p in rows[len(places) - 1]])
     kit.rings(rows, "pad", closed=False, caps=False)
@@ -317,25 +350,24 @@ def instrument_panel():
     glareshield(kit)
     # The board everything is mounted on, as wide as the walls allow.
     z = PANEL_Z - .012
+    top, edge, w = brow(z)
     rows = []
-    for y in np.linspace(.665, .285, 12):
-        s = exterior.body_ring(z)[8]
-        half = s[0] - .012 if y > s[1] else inside(z, y, .02)
-        if y > s[1]:
-            half *= max(0, 1 - (y - s[1]) / .160) ** (1 / 3.2)
+    for y in np.linspace(.665, .285, 24):
+        # Under the glare shield, a little lower than it.
+        half = w * max(0, (top - .010 - y) / (top - edge)) ** (1 / 3.2) if y > edge - .010 else inside(z, y, .02)
         rows.append([np.array((x * half, y, z)) for x in (-1, -.33, .33, 1)])
     kit.rings(rows, "black", closed=False, caps=False)
     f = lambda x, y, z, n=(0, .22, 1), up=(0, 1, 0): Frame((x, y, z), n, up)
     mounted(kit, "threat", f(-.155, .585, PANEL_Z))
     mounted(kit, "data_display", f(.155, .612, PANEL_Z))
     mounted(kit, "standby", f(.170, .547, PANEL_Z))
-    mounted(kit, "arming", f(-.304, .440, PANEL_Z, (.10, .16, 1)))
-    mounted(kit, "engine", f(.304, .424, PANEL_Z, (-.10, .16, 1)))
-    mounted(kit, "gear", f(-.345, .305, -4.335, (.32, .55, 1)))
-    mounted(kit, "right_aux", f(.345, .305, -4.335, (-.32, .55, 1)))
+    mounted(kit, "arming", f(-.302, .424, PANEL_Z, (.10, .16, 1)))
+    mounted(kit, "engine", f(.302, .410, PANEL_Z, (-.10, .16, 1)))
+    mounted(kit, "gear", f(-.331, .305, -4.335, (.32, .55, 1)))
+    mounted(kit, "right_aux", f(.331, .305, -4.335, (-.32, .55, 1)))
     # Warning lamps under the brow.
     for name, side in (("warnings_left", -1), ("warnings_right", 1)):
-        mounted(kit, name, f(side * .262, .608, PANEL_Z + .040, (0, .25, 1), (side * .70, 1, 0)), .004)
+        mounted(kit, name, f(side * .256, .595, PANEL_Z + .040, (0, .25, 1), (side * .72, 1, 0)), .004)
     # The two screens' frames; the screens themselves are lit by the game.
     for name, side in (("MfdLeft", -1), ("MfdRight", 1)):
         g = f(side * .190, .420, PANEL_Z)
@@ -421,7 +453,7 @@ def pedestal():
         drum.poly([f.at(x + dx + sx * .0036, y + sy * .0062, .0008) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], "digits", [(0, .8), (1, .8), (1, .9), (0, .9)])
         drum.build(name)
     g = next(i for i in panels.PANELS["gear"][2] if i[0] == "lights3")
-    f = Frame((-.345, .305, -4.335), (.32, .55, 1))
+    f = Frame((-.331, .305, -4.335), (.32, .55, 1))
     dark = Kit()
     for dx, dy in ((0, .011), (-.012, -.009), (.012, -.009)):
         dark.round(f, g[1] + dx, g[2] + dy, [(.0050, .0101), (.0050, .0108)], "screen", 16)
@@ -601,6 +633,7 @@ def interior():
     """The view from outside: the pilot from pilot.blend in a lighter seat, a plain board and brow in front, plain consoles."""
     kit = seat(light=True)
     glareshield(kit)
+    deck_end(kit)
     z = PANEL_Z
     kit.poly([(-.32, .56, z), (.32, .56, z), (.34, .30, z), (.10, .30, z), (.10, .15, z), (-.10, .15, z), (-.10, .30, z), (-.34, .30, z)], "black")
     for side in (-1, 1):

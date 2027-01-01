@@ -23,7 +23,8 @@ REGIONS = {
     "rail_top": ("body", 3400, 3760, "z", "x", .5, 4.55), "rail_bottom": ("body", 3400, 3840, "z", "x", .5, 4.55),
     "fin_left": ("tail", 8, 8, "z", "-y", 3.74, -3.40), "fin_right": ("tail", 8, 808, "z", "-y", 3.74, -3.40),
     "fairing_left": ("tail", 8, 1608, "z", "-y", 1.98, -1.25), "fairing_right": ("tail", 8, 1828, "z", "-y", 1.98, -1.25)}
-PLAIN = ("body", 3900, 3950)                      # a patch of bare grey for the smallest parts
+SMALL_TILE = .7                                   # metres that one repeat of the small parts' paint covers
+LOOKS = (*SHEETS, "small")
 METAL_AT = (1300, 40, 640, 340)                   # tail sheet: left, top, width, height of each of four strips
 
 
@@ -72,7 +73,7 @@ def lay_out(objects, out):
             continue
         uvs = mesh.uv_layers.new(name="UVMap")
         turn = thing.matrix_world.to_3x3()
-        sheets = set()
+        sheets = set()  # "small" too: painted parts without a place on a sheet
         world = [thing.matrix_world @ v.co for v in mesh.vertices]
         points = np.array([(p.x, p.z, -p.y) for p in world])
         normals = [turn @ c.vector for c in mesh.corner_normals]
@@ -85,7 +86,9 @@ def lay_out(objects, out):
             else:
                 region = region_of(thing.name, (n.x, n.z, -n.y), corners.mean(0))
                 if region is None:
-                    sheet, at = PLAIN[0], np.tile(np.array(PLAIN[1:], float), (len(corners), 1)) + (corners[:, :2] - corners[0, :2]) * 20
+                    sheet = "small"
+                    flat = [k for k in range(3) if k != int(np.argmax(np.abs((n.x, n.z, n.y))))]
+                    at = corners[:, flat[::-1]] / SMALL_TILE
                 else:
                     sheet, left, top, right, down, a, b = REGIONS[region]
                     scale = SHEETS[sheet][1]
@@ -96,26 +99,24 @@ def lay_out(objects, out):
                     if region.startswith("wing"):     # nearer than this too
                         c = np.where(np.abs(c) < [1.01, 0, 0], np.sign(c) * 1.01, c)
                     at = np.stack([left + (value(c, right) - a) * scale, top + (value(c, down) - b) * scale], 1)
-            size = SHEETS[sheet][0]
-            if at.min() <= 0 or at.max() >= size:
+            size = SHEETS[sheet][0] if sheet in SHEETS else 1
+            if sheet in SHEETS and (at.min() <= 0 or at.max() >= size):
                 off.setdefault((thing.name, region), []).append(at)
             sheets.add(sheet)
             for loop, p in zip(face.loop_indices, at):
                 uvs.uv[loop].vector = (p[0] / size, 1 - p[1] / size)
-            face.material_index = 0 if sheet == "body" else 1
+            face.material_index = LOOKS.index(sheet)
             if metal is None and region is not None:
                 loops = list(face.loop_indices)
                 for k in range(1, len(loops) - 1):
                     pick = (0, k, k + 1)
                     found[sheet].append([(*at[i], *corners[i], normals[loops[i]].x, normals[loops[i]].z, -normals[loops[i]].y) for i in pick])
+        used = [look for look in LOOKS if look in sheets]
+        places = [used.index(LOOKS[face.material_index]) for face in mesh.polygons]
         mesh.materials.clear()
-        mesh.materials.append(bpy.data.materials["f16am_665_body"])
-        mesh.materials.append(bpy.data.materials["f16am_665_tail"])
-        if len(sheets) == 1:
-            index = 0 if "body" in sheets else 1
-            for face in mesh.polygons:
-                face.material_index = 0
-            mesh.materials.pop(index=1 - index)
+        for look in used:
+            mesh.materials.append(bpy.data.materials["f16am_665_" + look])
+        mesh.polygons.foreach_set("material_index", places)
     assert not off, [(k, np.concatenate(v).min(0), np.concatenate(v).max(0)) for k, v in off.items()]
     np.savez(out, **{sheet: np.array(found[sheet], np.float32) for sheet in found})
 

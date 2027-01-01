@@ -1,7 +1,8 @@
 """Builds the original F-16AM #665 and saves f16am_665.blend beside this file.
 
-Run from the project's folder, all four, since the paint needs the shape and the .blend needs the paint:
+Run from the project's folder, all five, since the paint needs the shape and the .blend needs the paint:
   blender --background --factory-startup --python-exit-code 1 --python tools/models/f16am_665/build.py
+  blender --background tools/models/f16am_665/f16am_665.blend --python-exit-code 1 --python tools/models/f16am_665/bake.py
   uv run --with numpy --with pillow python tools/models/f16am_665/paint.py tools/models/f16am_665/skin.npz assets/models/f16am_665
   uv run --with numpy --with pillow python tools/models/f16am_665/paint_cockpit.py assets/models/f16am_665
   the first one again, if there were no textures yet

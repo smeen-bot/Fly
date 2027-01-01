@@ -29,6 +29,11 @@ CLOTH = ("cushion", "strap", "pad")  # woven; the cockpit's painted parts have a
 GRAINED = ("grey", "rail", "black", "seat", "grip")
 
 
+# These wear the looks that repeat, tiles() in paint.py: paint with chips, and bare metal or rubber.
+WORN_PAINT = ("gear_white", "duct")
+WORN_METAL = ("gear_metal", "tyre", "metal_dark")
+
+
 class Part:
     def __init__(self, points=None, faces=None):
         self.points, self.faces = list(points or []), list(faces or [])
@@ -71,6 +76,15 @@ def start():
         painted(sheet, "f16am_665_" + sheet)
     painted("cockpit", "cockpit_faces")
     painted("cockpit_digits", "cockpit_digits", ("",))
+    worn("f16am_665_small", tuple(c * SHADE for c in MATERIALS["paint"][0]), 1, .62, "worn")
+    for name in WORN_PAINT + WORN_METAL:
+        colour, metal, rough, _ = MATERIALS[name]
+        worn(name, colour, 1 if name in WORN_PAINT else metal, min(rough * 1.3, 1), "worn" if name in WORN_PAINT else "bare")
+    for name in GRAINED:
+        colour, metal, rough, _ = MATERIALS["cockpit_" + name]
+        worn("cockpit_" + name, colour, metal, rough * 1.1, "bare", relief=None)
+    for name in ("black", "grey"):
+        worn("cockpit_edge_" + name, (1, 1, 1), 1, 1, f"edge_{name}", "edge_orm")
     for names, relief in ((CLOTH, "cockpit_cloth"), (GRAINED, "cockpit_grain")):
         for name in names:
             painted(relief, "cockpit_" + name, ("normal",))
@@ -104,10 +118,58 @@ def painted(sheet, name, kinds=("color", "orm", "normal")):
         links.new(picture("orm"), split.inputs[0])
         links.new(split.outputs[1], shader.inputs["Roughness"])
         links.new(split.outputs[2], shader.inputs["Metallic"])
+        if name.startswith("f16am_665"):
+            sky(material, split)
     if "normal" in kinds:
         bend = nodes.new("ShaderNodeNormalMap")
         links.new(picture("normal"), bend.inputs["Color"])
         links.new(bend.outputs[0], shader.inputs["Normal"])
+
+
+def worn(name, colour, metal, rough, look, orm=None, relief="worn_normal"):
+    """A material, new or not, that wears one of the looks that repeat in its own colour."""
+    material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    material.use_nodes = True
+    material.use_fake_user = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+
+    def picture(kind):
+        node = nodes.new("ShaderNodeTexImage")
+        path = TEXTURES / f"f16am_665_{kind}.png"
+        node.image = bpy.data.images.load(str(path), check_existing=True) if path.exists() else bpy.data.images.new(path.stem, 8, 8)
+        if not kind.endswith("color"):
+            node.image.colorspace_settings.name = "Non-Color"
+        return node.outputs[0]
+    tint = nodes.new("ShaderNodeMix")
+    tint.data_type, tint.blend_type = "RGBA", "MULTIPLY"
+    tint.inputs[0].default_value, tint.inputs[7].default_value = 1, (*colour, 1)
+    links.new(picture(look + "_color"), tint.inputs[6])
+    links.new(tint.outputs[2], shader.inputs["Base Color"])
+    split = nodes.new("ShaderNodeSeparateColor")
+    links.new(picture(orm or look + "_orm"), split.inputs[0])
+    for channel, value, slot in ((1, rough, "Roughness"), (2, metal, "Metallic")):
+        times = nodes.new("ShaderNodeMath")
+        times.operation = "MULTIPLY"
+        times.inputs[1].default_value = value
+        links.new(split.outputs[channel], times.inputs[0])
+        links.new(times.outputs[0], shader.inputs[slot])
+    if relief:
+        bend = nodes.new("ShaderNodeNormalMap")
+        links.new(picture(relief), bend.inputs["Color"])
+        links.new(bend.outputs[0], shader.inputs["Normal"])
+
+
+def sky(material, split):
+    """Hands the sheet's red channel, how much sky a place sees, to the glTF exporter, which looks for a group of this name."""
+    title = "glTF Material Output"
+    group = bpy.data.node_groups.get(title)
+    if group is None:
+        group = bpy.data.node_groups.new(title, "ShaderNodeTree")
+        group.interface.new_socket("Occlusion", socket_type="NodeSocketFloat")
+    node = material.node_tree.nodes.new("ShaderNodeGroup")
+    node.node_tree = group
+    material.node_tree.links.new(split.outputs[0], node.inputs[0])
 
 
 def add(name, part, collection, material, smooth=30, hinge=None):

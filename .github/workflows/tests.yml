@@ -29,6 +29,7 @@ jobs:
         with:
           godot-version: '4.8'
           version: 'installed'
+          timeout: 30  # minutes; the default of 10 is too short for the landing tests
           paths: |
             tests/unit
             tests/integration

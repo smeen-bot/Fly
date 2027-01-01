@@ -9,6 +9,8 @@ signal downed(aircraft: Aircraft)
 signal crashed(at: Vector3)
 ## Slid to a stop without wheels to stand on. The pilot is fine, but it will not fly again.
 signal stranded(aircraft: Aircraft)
+## Was just rearmed and repaired.
+signal rearmed
 
 ## The gun, beside the cockpit, is angled to cross the line of the nose at this distance in metres.
 const CONVERGENCE := 500.0
@@ -40,10 +42,10 @@ var health := 0.0
 var damage_model: DamageModel
 var alive := true
 var is_stranded := false
-## Seconds until rearmed, counting down while stopped at the airbase with something missing. Otherwise 0.
+## Seconds until rearmed and repaired, counting down while stopped where that is done with something missing. Otherwise 0.
 var rearming := 0.0
-## Rearms by itself while stopped on pavement. Off where a crew does it step by step with refill().
-var rearms_itself := true
+## Tells whether a point on the map is where aircraft are rearmed. Not set, that is anywhere on pavement.
+var serviced_at: Callable
 ## Object with a fly(delta) method, called before every physics step while alive.
 ## Not a Callable, because a Callable would not keep an AiPilot from being freed.
 var pilot: Object
@@ -103,13 +105,25 @@ func launch(at: Transform3D, speed: float) -> void:
 ## Puts the aircraft on its wheels instead, engine idling. at is on the pavement. Call before adding it to the tree.
 func park(at: Transform3D) -> void:
 	launch(at, 0.0)
-	model.position.y -= spec.main_wheels.y
+	stand(at)
+
+
+## Moves the aircraft as it is to a place on the pavement, standing on its wheels and ready to take off.
+func stand(at: Transform3D) -> void:
+	model.position = at.origin + Vector3.DOWN * spec.main_wheels.y
+	model.basis = at.basis.orthonormalized()
+	model.velocity = Vector3.ZERO
+	model.rates = Vector3.ZERO
 	model.throttle = 0.0
+	model.air_brakes_open = false
+	model.air_brakes = 0.0
 	model.gear_down = true
 	model.gear = 1.0
 	model.flap_setting = FlightModel.Flaps.TAKE_OFF
 	model.flaps = model.chosen_flaps()
-	transform.origin = model.position
+	stick = Vector3.ZERO
+	transform = Transform3D(model.basis, model.position)
+	reset_physics_interpolation()
 
 
 ## Swaps what hangs under the wings for another scene of missiles, racks and pods. Call before adding it to the tree.
@@ -343,8 +357,9 @@ func shoot(from: Vector3, way: Vector3) -> void:
 	bullets.fire(self, from, model.velocity + Basis.looking_at(way, model.basis.y) * stray * spec.muzzle_speed, spec.round_damage)
 
 
-## Refills missiles, flares, chaff and fuel, packs the drag chute and repairs damage.
+## Refills missiles, flares, chaff and fuel, packs the drag chute and repairs damage, torn-off gear too.
 func rearm() -> void:
+	_scraped = 0.0
 	health = spec.max_health
 	model.fuel = spec.start_fuel
 	model.pack_chute()
@@ -365,42 +380,6 @@ func rearm() -> void:
 		$Pylons.add_child(missile)
 		_hang(missile)
 	_weigh_missiles()
-
-
-## Pumps in this much fuel in kg, up to what it starts with. True once it has that.
-func refuel(kilos: float) -> bool:
-	model.fuel = minf(model.fuel + kilos, spec.start_fuel) if model.fuel < spec.start_fuel else model.fuel
-	return model.fuel >= spec.start_fuel
-
-
-## Does one more job of rearming: packs the chute, repairs, brings flares and chaff, or hangs one weapon. Says which, or "" when
-## nothing is missing.
-func refill() -> String:
-	if model.chute != FlightModel.Chute.PACKED:
-		model.pack_chute()
-		return "Drag chute packed"
-	if health < spec.max_health:
-		health = spec.max_health
-		if damage_model != null:
-			damage_model.repair()
-		for store in $Pylons.get_children():
-			store.show()
-		_find_contacts()
-		return "Repaired"
-	if flares < spec.flares or chaff < spec.chaff:
-		flares = spec.flares
-		chaff = spec.chaff
-		return "Flares and chaff loaded"
-	for rail in _rails:
-		if _carried().any(func(missile: Missile) -> bool: return missile.transform.origin.is_equal_approx(rail.place.origin)):
-			continue
-		var missile: Missile = load(rail.scene).instantiate()
-		missile.transform = rail.place
-		$Pylons.add_child(missile)
-		_hang(missile)
-		_weigh_missiles()
-		return "%s loaded" % missile.spec.title
-	return ""
 
 
 func _hang(missile: Missile) -> void:
@@ -515,7 +494,7 @@ func _meets_its_end(before: Vector3, rolling: bool, delta: float) -> bool:
 	return false
 
 
-## Without wheels under it, scraping soon stops the engine, and lying still is the end of the flight.
+## Without wheels under it, scraping soon stops the engine, and lying still is the end of the flight unless it is repaired there.
 func _lie(delta: float) -> void:
 	if model.on_wheels() or not model.scraping() or not alive:
 		_still = 0.0
@@ -524,22 +503,29 @@ func _lie(delta: float) -> void:
 	if _scraped > CHOKES and model.running():
 		damage_model.choke_engine()
 	_still = _still + delta if model.velocity.length() < 0.5 else 0.0
-	if _still > SETTLES and not is_stranded:
+	if _still > SETTLES and not is_stranded and not _is_serviced():
 		is_stranded = true
 		stranded.emit(self)
 
 
+func _is_serviced() -> bool:
+	return serviced_at.call(model.position) if serviced_at.is_valid() else terrain.pavement_at(model.position) != -INF
+
+
 func _wait_for_rearming(delta: float) -> void:
 	var complete := health == spec.max_health and model.fuel >= LOW_FUEL * spec.start_fuel and flares == spec.flares and chaff == spec.chaff and _carried().size() == _rails.size() \
-			and model.chute == FlightModel.Chute.PACKED
-	if not rearms_itself or not alive or complete or model.soft or not model.on_wheels() or model.velocity.length() > 0.5:
+			and model.chute == FlightModel.Chute.PACKED and model.on_wheels()
+	if not alive or complete or not model.on_ground() or model.velocity.length() > 0.5 or not _is_serviced():
 		rearming = 0.0
 		return
 	if rearming == 0.0:
 		rearming = spec.rearm_time
+	if damage_model != null: # the crew puts out fires, which could blow it up before it is repaired
+		damage_model.fires.clear()
 	rearming = maxf(rearming - delta, 0.0)
 	if rearming == 0.0:
 		rearm()
+		rearmed.emit()
 
 
 func _go_down() -> void:

@@ -68,6 +68,7 @@ func _ready() -> void:
 				Vector3(start.origin.x - runway_enemy_distance, start_height, start.origin.z))
 	player = spawn(PLAYER, 0, start, 0.0 if on_runway else start_speed, GROUND_ATTACK if ground_attack or holding else null)
 	player.stranded.connect(_on_stranded)
+	player.rearmed.connect(_on_rearmed)
 	_pilot.take(player)
 	_pilot.pod_view_changed.connect(_show_pod_view)
 	_hud.player = _pilot
@@ -204,7 +205,13 @@ func _on_downed(aircraft: Aircraft) -> void:
 	_hud.message = _result()
 
 
-## The player slid to a stop on the belly. A mission ends by itself.
+## The jet is as good as new, so the next take-off starts where the first one did.
+func _on_rearmed() -> void:
+	player.stand(Airbase.runway_start())
+	_pilot.take(player)
+
+
+## The player slid to a stop on the belly, off the pavement. A mission ends by itself.
 func _on_stranded(_aircraft: Aircraft) -> void:
 	if _mission == null:
 		_hud.message = "Belly landing. You walked away. Esc to restart"

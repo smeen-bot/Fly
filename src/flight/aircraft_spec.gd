@@ -66,8 +66,8 @@ const GEAR_CATCHES := 0.5
 @export var wheelbase: float = 4.0
 ## How strongly the nose falls when the wheels carry the full weight, in rad/s^2. The tail lifts it from about 200 km/h.
 @export var nose_weight: float = 0.35
-## Seconds stopped on the pavement until the aircraft is rearmed and repaired.
-@export var rearm_time: float = 5.0
+## Seconds stopped at the base, on the wheels or the belly, until the aircraft is rearmed and repaired.
+@export var rearm_time: float = 20.0
 
 @export_group("Ground contact")
 ## Outermost points of the airframe by the damage part they belong to, measured on the model: the centre and the right side, which

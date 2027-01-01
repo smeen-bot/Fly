@@ -337,23 +337,41 @@ func test_without_enemies_the_valley_is_empty_and_still_loops() -> void:
 	assert_bool(empty._pause_choices().has("Turn enemies on")).is_true()
 
 
-func test_a_belly_landing_on_the_strip_ends_the_try_and_gets_no_service() -> void:
+## Slides along the middle of the strip from this far down it, and waits there.
+func _belly_land(from: float, seconds: float) -> void:
 	var player := _game.player
 	var strip := _game.land.strip()
-	player.launch(strip.frame() * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(6.0)), Vector3(0.0, 1.9, 600.0)), 72.0)
+	player.launch(strip.frame() * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(6.0)), Vector3(0.0, 1.9, from)), 72.0)
 	player.model.velocity = -strip.frame().basis.z * 72.0 + Vector3.DOWN * 1.5
 	player.model.throttle = 0.0
 	player.pilot = null
 	player._find_contacts()
 	player.flares = 0
-	for i in 60 * 25:
+	for i in roundi(seconds / STEP):
 		player._physics_process(STEP)
-		_game._serve(STEP)
+
+
+func test_a_belly_landing_outside_the_zone_ends_the_try_and_gets_no_service() -> void:
+	var player := _game.player
+	_belly_land(200.0, 25.0)
+	prints("Stopped at", _game.land.strip().to_local(player.model.position.x, player.model.position.z))
+	assert_bool(_game.get_node("Strip").is_with_crew(player.model.position)).is_false()
 	assert_bool(player.alive).is_true()
 	assert_bool(player.is_stranded).is_true()
 	assert_int(player.flares).is_equal(0)
 	assert_str(_game._hud.message).contains("walked away")
-	assert_float(absf(strip.to_local(player.model.position.x, player.model.position.z).x)).is_less(10.0)
+
+
+func test_a_belly_landing_in_the_zone_is_repaired_and_starts_again_at_the_end_of_the_strip() -> void:
+	var player := _game.player
+	_belly_land(600.0, 50.0)
+	assert_bool(player.alive).is_true()
+	assert_bool(player.is_stranded).is_false()
+	assert_int(player.flares).is_equal(player.spec.flares)
+	assert_float(player.health).is_equal(player.spec.max_health)
+	assert_bool(player.model.on_wheels()).is_true()
+	assert_float(player.model.position.distance_to(_game._strip_start().origin)).is_less(3.0)
+	assert_str(_game._hud.message).is_empty()
 
 
 func test_houses_are_solid_on_every_copy_of_a_row() -> void:

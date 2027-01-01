@@ -172,11 +172,13 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     steep ground, and any contact after being shot down.
   - Damage goes to the part that touches: the square of the blow's speed, plus the load it carries times the metres it slides. A hard blow breaks
     the wingtip. The nozzle and the belly pass some on to the engine. What hangs under the wings comes off without exploding.
-  - Belly landing: a second of scraping stops the engine, and the jet slides 570 m on grass or 800 m on pavement from 270 km/h. Then the flight is over: a
-    message in the sandbox, a new try in Fortun valley, and a lost mission, though the pilot lives. No rearming.
+  - Belly landing: a second of scraping stops the engine, and the jet slides 570 m on grass or 800 m on pavement from 270 km/h. Stopped
+    on Sola's pavement or in the zone of Fortun valley's strip it is repaired and rearmed like any other jet. Anywhere else the flight is over: a
+    message in the sandbox, a new try in Fortun valley, and a lost mission, though the pilot lives.
   - Sparks, dust and a grinding sound where it scrapes hardest (`src/aircraft/scrape.gd`). The MiG-29 and Tu-95 have no contact points and crash as before.
-  - Stopping for 5 s refills missiles, flares and fuel and repairs damage. Torn-off gear cannot be repaired, because
-    without gear there is no landing.
+  - Stopping for 20 s (`rearm_time`, Andrew, 2026-12-31) refills missiles, flares and fuel and repairs damage, torn-off gear too. The jet is then moved
+    to the end of the runway, ready to take off. In Fortun valley that is the end of the strip. Moving before then starts the wait over.
+    Fires are put out as soon as the jet stops there.
   - Estimates: every figure under Ground contact in the aircraft spec except the points and the wheel track, all under Ground in the damage spec, and every figure under Wheels in the aircraft spec except the wheels' lowest point (the model), the level stand (photos) and the wheelbase (published).
 - Explosions: an air burst when an aircraft is shot down, burning wreckage where it hits (`src/combat/`), drawn by the
   Pyrolux Lite add-on (`addons/pyrolux_fx`, MIT, github.com/kai777123/godot-4-free-fire-vfx, commit 2576f34).
@@ -238,8 +240,8 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   - 12 enemies a row: two columns of BMP-2s and BTR-82As with a Tunguska each, driving at 6 m/s, and 4 parked. No tanks (Andrew, 2026-12-29). None near a jump.
     The first column of row 1 has no Tunguska: it shot the player down right after the start.
     Those destroyed are replaced when the row is entered again, once mountains hide the place from the jet.
-  - Highway strip in row 1 (`src/world/road_strip.gd`), 1,500 by 20 m: stop beside the trucks and the crew works with the engine running, 60 kg of fuel a second and
-    one other job every 3 s: chute, repairs, flares and chaff, then one weapon at a time. Leave whenever you like. Enemies stay 3 km away. The rates are estimates.
+  - Highway strip in row 1 (`src/world/road_strip.gd`), 1,500 by 20 m: stop on wheels or belly in the zone round the trucks, 600 by 44 m
+    between the yellow lines, grass included, and after 20 s everything is refilled and repaired at once. Enemies stay 3 km away.
     Land coming down the valley: from the other end a hill stands in a normal glide path. In simulation the F-16 stops after 480 m with chute and brakes, and
     lifts off after 510 m with everything loaded.
   - Only enemies and the strip in the row the jet is in get an icon or an arrow (Andrew, 2026-12-31). What the pod looks at keeps its brackets in any row.

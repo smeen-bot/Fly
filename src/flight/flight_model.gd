@@ -97,7 +97,7 @@ var flaps := 0.0
 ## What the pilot chose, and how far out the landing gear is now, 0 to 1.
 var gear_down := false
 var gear := 0.0
-## Torn off by going too fast. It does not come back.
+## Torn off. Only a repair brings it back.
 var gear_lost := false
 ## Radians per second the sideways force of a sideslip turns the flight path right.
 var skid := 0.0
@@ -191,7 +191,7 @@ func on_ground() -> bool:
 	return on_wheels() or scraping()
 
 
-## Tears the gear off for good.
+## Tears the gear off.
 func lose_gear() -> void:
 	gear_lost = true
 	gear_down = false

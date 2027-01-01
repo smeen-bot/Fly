@@ -1,7 +1,7 @@
 class_name FortunValley
 extends Sortie
 ## Ground attack through the looping valley from Skjolden to Fortun (FortunLand). Light vehicles and Tunguskas stand and drive along
-## the road, and a highway strip in the first row refuels and rearms the jet while its engine runs.
+## the road, and a highway strip in the first row refuels, rearms and repairs the jet.
 ## A jump moves the player and everything around the player by whole rows, so that nothing seems to happen.
 ## Described in design/gdd/game-concept.md. 0 starts again on the strip, 9 in the air, and F3 shows the row.
 
@@ -35,10 +35,6 @@ const RIPPLES := 16
 @export var parked_aside := 11.0
 ## Seconds between looks at whether a destroyed vehicle can be replaced unseen.
 @export var look_every := 0.5
-@export_group("Hot refuel")
-## Kilos of fuel a second, and seconds for each other job.
-@export var fuel_rate := 60.0
-@export var job_time := 3.0
 
 ## Static, both, so that they survive reloading the scene.
 static var from_strip := false
@@ -52,9 +48,6 @@ var posts: Array[Post] = []
 
 var _row := 0
 var _since_look := 0.0
-var _job := 0.0
-## What the crew did last.
-var _done := ""
 
 @onready var land: FortunLand = $Terrain
 @onready var _pilot: PlayerPilot = $PlayerPilot
@@ -107,13 +100,14 @@ func _add_player() -> void:
 	player.terrain = land
 	player.bullets = $Bullets
 	player.heat = _heat
-	player.rearms_itself = false
+	player.serviced_at = $Strip.is_with_crew
 	if from_strip:
-		player.park(land.strip().frame().translated_local(Vector3(0.0, 0.0, land.strip().paved[0].end.y - 40.0)))
+		player.park(_strip_start())
 	else: # over the real fjord, with Skjolden ahead
 		player.launch(Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(FortunLand.START.x + 3300.0, start_height, FortunLand.START.y + 2450.0)), start_speed)
 	player.downed.connect(_on_downed)
 	player.stranded.connect(_on_stranded)
+	player.rearmed.connect(_on_rearmed)
 	player.crashed.connect(_explode.bind(EXPLOSION))
 	add_child(player)
 	$Bullets.targets.append(player)
@@ -123,6 +117,17 @@ func _add_player() -> void:
 	_hud.player = _pilot
 	_hud.get_node("HelmetDisplay").player = _pilot
 	$CockpitView.begin(_pilot, $Sun)
+
+
+## The end of the strip to take off from, facing up the valley.
+func _strip_start() -> Transform3D:
+	return land.strip().frame().translated_local(Vector3(0.0, 0.0, land.strip().paved[0].end.y - 40.0))
+
+
+## The crew is done.
+func _on_rearmed() -> void:
+	player.stand(_strip_start())
+	_pilot.take(player)
 
 
 ## Two columns that drive up the valley and stop, and vehicles parked by the road, all where they are allowed to be.
@@ -231,7 +236,6 @@ func _physics_process(delta: float) -> void:
 		for post in posts:
 			if post.due and _is_unseen(post):
 				_man(post)
-	_serve(delta)
 
 
 ## Moves a vehicle to the copy of its place that is nearest the player, unless a weapon or the pod holds on to it.
@@ -262,26 +266,6 @@ func _is_unseen(post: Post) -> bool:
 				if land.clear_between(eye, spot + Vector3.UP * up):
 					return false
 	return true
-
-
-## The crew's work on a jet that has stopped by the trucks: fuel all the time, and the other jobs one after another.
-func _serve(delta: float) -> void:
-	var stopped: bool = player.alive and player.model.on_wheels() and player.model.velocity.length() < 0.5 and $Strip.is_with_crew(player.model.position)
-	if not stopped:
-		if _done != "":
-			_hud.message = ""
-		_job = 0.0
-		_done = ""
-		return
-	var fuelled := player.refuel(fuel_rate * delta)
-	if _done == "":
-		_done = "Crew at work, keep the engine running"
-	_job += delta
-	if _job >= job_time:
-		_job = 0.0
-		var job := player.refill()
-		_done = job if job != "" else "Ready" if fuelled else "Refuelling"
-	_hud.message = "%s. Fuel %d kg" % [_done, roundi(player.model.fuel)]
 
 
 func _process(_delta: float) -> void:

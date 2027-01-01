@@ -62,6 +62,26 @@ func test_enemies_shoot_down_a_player_who_never_evades_without_crashing() -> voi
 	assert_int(sortie.enemies.filter(func(enemy: Aircraft) -> bool: return enemy.alive).size()).is_equal(3)
 
 
+func test_a_belly_landing_on_either_runway_is_repaired_and_starts_again_at_the_runway_end(strip: int, _test_parameters := [[0], [1]]) -> void:
+	Dogfight.from_runway = true
+	var sortie: Dogfight = auto_free(load("res://src/game/dogfight.tscn").instantiate())
+	add_child(sortie)
+	var player := sortie.player
+	player.pilot = null
+	player.launch(Airbase.strips()[strip].frame() * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(6.0)), Vector3(0.0, 1.9, 600.0)), 60.0)
+	player.model.velocity = player.model.velocity.slide(Vector3.UP) + Vector3.DOWN * 1.5
+	player.model.throttle = 0.0
+	player._find_contacts()
+	for i in 60 * 50:
+		player._physics_process(1.0 / 60.0)
+	assert_bool(player.alive).is_true()
+	assert_bool(player.is_stranded).is_false()
+	assert_float(player.health).is_equal(player.spec.max_health)
+	assert_bool(player.model.on_wheels()).is_true()
+	assert_float(player.model.position.distance_to(Airbase.runway_start().origin)).is_less(3.0)
+	assert_vector(sortie.get_node("PlayerPilot").aim.z).is_equal_approx(Airbase.frame().basis.z, Vector3.ONE * 0.01)
+
+
 ## The sea reshuffles its tiles for the view every frame, so either setting going missing opens holes in it.
 func test_sea_follows_the_camera_without_interpolation() -> void:
 	var sortie: Dogfight = auto_free(load("res://src/game/dogfight.tscn").instantiate())

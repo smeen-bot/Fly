@@ -94,6 +94,7 @@ func repair() -> void:
 	oil_leaking = false
 	lost = ""
 	_jolt = 0.0
+	_model.gear_lost = false
 	for part_spec in spec.parts:
 		for side: String in SIDES if part_spec.mirrored else [""]:
 			var part := Part.new(part_spec, side)

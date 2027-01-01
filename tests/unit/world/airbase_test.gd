@@ -194,13 +194,25 @@ func test_chute_stops_it_much_sooner_and_is_packed_again_once_stopped() -> void:
 		if chute:
 			plane.model.toggle_chute()
 			assert_int(plane.model.chute).is_equal(FlightModel.Chute.OUT)
-		_run(plane, 25.0)
+		_run(plane, 25.0 + plane.spec.rearm_time)
 		assert_bool(plane.alive).is_true()
 		assert_float(plane.model.velocity.length()).is_less(0.05)
 		assert_int(plane.model.chute).is_equal(FlightModel.Chute.PACKED)
 		distances.append(plane.model.position.distance_to(start))
 	prints("Stopping distance with and without the chute:", distances)
 	assert_float(distances[0]).is_less(distances[1] * 0.75)
+
+
+func test_a_burning_jet_survives_the_wait_for_repairs() -> void:
+	for tank: String in ["TankFront", "TankRear", "TankWingLeft"]: # each explodes within 20 s if left to burn
+		var plane := _parked()
+		plane.damage_model._wear(tank, 1.0)
+		plane.damage_model._ignite(tank)
+		_run(plane, 0.1)
+		assert_bool(plane.damage_model.fires.is_empty()).is_true()
+		_run(plane, 21.0)
+		assert_bool(plane.alive).is_true()
+		assert_float(plane.health).is_equal(plane.spec.max_health)
 
 
 func test_stopping_at_the_base_rearms_and_repairs() -> void:
@@ -210,7 +222,8 @@ func test_stopping_at_the_base_rearms_and_repairs() -> void:
 	plane.chaff = 3
 	plane.missiles.pop_front().free()
 	plane.radar_missiles.pop_front().free()
-	_run(plane, 4.5)
+	assert_float(plane.spec.rearm_time).is_equal(20.0)
+	_run(plane, 19.5)
 	assert_float(plane.rearming).is_between(0.1, 1.0)
 	assert_int(plane._carried().size()).is_equal(4)
 	_run(plane, 1.0)

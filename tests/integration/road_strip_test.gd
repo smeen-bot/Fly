@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Runs the highway strip (src/world/road_strip.gd) in the looping valley's real scene: landing, hot refuel and take-off.
+## Runs the highway strip (src/world/road_strip.gd) in the looping valley's real scene: landing, service and take-off.
 
 const STEP := 1.0 / 60.0
 
@@ -111,49 +111,34 @@ func test_lands_on_the_road_refuels_rearms_and_takes_off_again() -> void:
 	var player := _game.player
 	var strip := _game.land.strip()
 	player.model.fuel = 600.0
-	player.flares = 0
 	for i in 5:
 		player.ground_weapons.pop_front().free()
 	_land_on_strip()
+	player.flares = 0
 	assert_bool(player.alive).is_true()
 	assert_bool(player.model.on_wheels()).is_true()
-	# Taxi on to the crew, then wait.
+	# Taxi on to the edge of the crew's zone, beside the road, then wait.
 	player.pilot = null
-	player.model.position = strip.frame() * Vector3(0.0, -player.spec.main_wheels.y, 0.0)
+	player.model.position = strip.frame() * Vector3(15.0, -player.spec.main_wheels.y, 290.0)
 	player.model.velocity = Vector3.ZERO
 	player.model.braking = true
-	player.model.fuel = 600.0
-	for i in 60 * 10:
-		player._physics_process(STEP)
-		_game._serve(STEP)
-	# Part of it is there already, so the player may leave.
-	assert_float(player.model.fuel).is_between(1000.0, 1300.0)
+	_wait(19.0)
+	assert_float(player.rearming).is_between(0.5, 1.5)
+	assert_int(player.flares).is_equal(0) # all of it comes at the end
+	assert_int(player.ground_weapons.size()).is_equal(3)
+	_wait(2.0)
 	assert_int(player.flares).is_equal(player.spec.flares)
 	assert_int(player.model.chute).is_equal(FlightModel.Chute.PACKED)
-	assert_int(player.ground_weapons.size()).is_between(3, 7)
-	for i in 60 * 40:
-		player._physics_process(STEP)
-		_game._serve(STEP)
 	assert_int(player.ground_weapons.size()).is_equal(8)
 	assert_float(player.model.fuel).is_greater(player.spec.start_fuel - 5.0)
-	assert_str(_game._hud.message).contains("Ready")
-	_take_off(0.0)
+	assert_float(player.model.position.distance_to(_game._strip_start().origin)).is_less(3.0)
+	assert_vector(_game._pilot.aim.z).is_equal_approx(strip.frame().basis.z, Vector3.ONE * 0.01)
+	_take_off(710.0)
 
 
-func test_may_leave_early_with_what_is_loaded_so_far() -> void:
-	var player := _game.player
-	while player.ground_weapons.size() > 2:
-		player.ground_weapons.pop_front().free()
-	player.park(_game.land.strip().frame())
-	player.model.fuel = 600.0
-	for i in 60 * 10:
-		player._physics_process(STEP)
-		_game._serve(STEP)
-	var loaded := player.ground_weapons.size()
-	assert_int(loaded).is_between(3, 7)
-	_take_off(0.0)
-	assert_int(player.ground_weapons.size()).is_equal(loaded)
-	assert_float(player.model.fuel).is_between(1000.0, 1250.0)
+func _wait(seconds: float) -> void:
+	for i in roundi(seconds / STEP):
+		_game.player._physics_process(STEP)
 
 
 func _take_off(from: float) -> void:
@@ -177,8 +162,6 @@ func _take_off(from: float) -> void:
 	prints("Fully loaded take-off from", from, "lifts off at", lifted, "alive", player.alive)
 	assert_bool(player.alive).is_true()
 	assert_float(player.model.position.y).is_greater(strip.middle.y + 50.0)
-	_game._serve(STEP)
-	assert_str(_game._hud.message).is_empty()
 
 
 func test_nothing_is_refilled_away_from_the_crew() -> void:
@@ -187,9 +170,8 @@ func test_nothing_is_refilled_away_from_the_crew() -> void:
 	add_child(other)
 	other.player.set_physics_process(false)
 	other.player.flares = 0
-	for i in 60 * 8:
+	for i in 60 * 22:
 		other.player._physics_process(STEP)
-		other._serve(STEP)
 	assert_bool(other.player.alive).is_true()
 	assert_bool(other.player.model.on_wheels()).is_true()
 	assert_int(other.player.flares).is_equal(0)

@@ -160,9 +160,9 @@ func test_a_hard_wingtip_strike_breaks_the_tip_and_a_soft_one_does_not() -> void
 		assert_str(damage.lost).is_empty()
 
 
-func test_a_gentle_belly_landing_ends_in_a_damaged_jet_and_a_living_pilot(gear: float, stores: PackedScene, aside: float,
-		_test_parameters := [[0.0, null, 0.0], [0.4, null, 0.0], [0.0, GROUND_ATTACK, 0.0], [0.0, null, 60.0]]) -> void:
-	var jet := _jet(6.0, 0.0, 1.5, gear, 75.0, aside, stores)
+func test_a_gentle_belly_landing_on_grass_ends_in_a_damaged_jet_and_a_living_pilot(gear: float, stores: PackedScene,
+		_test_parameters := [[0.0, null], [0.4, null], [0.0, GROUND_ATTACK]]) -> void:
+	var jet := _jet(6.0, 0.0, 1.5, gear, 75.0, 60.0, stores)
 	var ends := [0]
 	jet.stranded.connect(func(_jet: Aircraft) -> void: ends[0] += 1)
 	var start := jet.model.position
@@ -178,6 +178,34 @@ func test_a_gentle_belly_landing_ends_in_a_damaged_jet_and_a_living_pilot(gear: 
 	assert_float(deepest).is_less(SUNK)
 	jet.model.toggle_gear()
 	assert_bool(jet.model.gear_down).is_false()
+
+
+func test_a_belly_landing_on_the_runway_is_repaired_and_rearmed(gear: float, stores: PackedScene,
+		_test_parameters := [[0.0, null], [0.4, null], [0.0, GROUND_ATTACK]]) -> void:
+	for dice in 5:
+		var jet := _jet(6.0, 0.0, 1.5, gear, 75.0, 0.0, stores)
+		jet.damage_model.rng.seed = dice
+		jet.flares = 3
+		var ends := [0, 0]
+		jet.stranded.connect(func(_jet: Aircraft) -> void: ends[0] += 1)
+		jet.rearmed.connect(func() -> void: ends[1] += 1)
+		var waited := 0.0
+		for i in roundi(60.0 / STEP):
+			jet._physics_process(STEP)
+			waited += STEP if jet.rearming > 0.0 else 0.0
+			if ends[1] > 0 or not jet.alive:
+				break
+		assert_bool(jet.alive).override_failure_message("Seed %d: %s" % [dice, jet.damage_model.lost]).is_true()
+		assert_array(ends).is_equal([0, 1])
+		assert_float(waited).is_equal_approx(20.0, 0.1)
+		assert_float(jet.health).is_equal(jet.spec.max_health)
+		assert_int(jet.flares).is_equal(jet.spec.flares)
+		assert_bool(jet.model.gear_lost).is_false()
+		jet.stand(Airbase.runway_start())
+		_run(jet, 3.0)
+		assert_bool(jet.model.on_wheels()).is_true()
+		assert_bool(jet.model.running()).is_true()
+		assert_float(jet.rearming).is_equal(0.0)
 
 
 func test_a_jet_without_a_wingtip_lies_on_what_is_left_of_the_wing() -> void:

@@ -1,6 +1,6 @@
 class_name RoadStrip
 extends Airbase
-## A straight piece of the road through Fortunsdalen where jets land to refuel and rearm with the engine running, as Norwegian
+## A straight piece of the road through Fortunsdalen where jets land to refuel, rearm and be repaired, as Norwegian
 ## crews practise on public roads. A fuel truck and an ammunition truck stand beside it, with cones and edge lights.
 ## Local -Z is up the valley. The scenery: nothing collides with it.
 
@@ -9,8 +9,9 @@ const PAVED: Array[Rect2] = [Rect2(-10.0, -750.0, 20.0, 1500.0), Rect2(-22.0, -7
 		Rect2(-22.0, 690.0, 12.0, 60.0), Rect2(10.0, 690.0, 12.0, 60.0)]
 ## Level ground, which tools/maps/fortun.py made.
 const LEVELLED := Rect2(-55.0, -780.0, 110.0, 1560.0)
-## The crew works on a jet that stopped this close to the trucks, along the road.
-const CREW_REACH := 60.0
+## The crew works on a jet that stopped this close to the trucks, along the road, and to the middle of it, on the grass too.
+const CREW_REACH := 300.0
+const CREW_ASIDE := 22.0
 ## Where the trucks stand: x and z.
 const FUEL_TRUCK := Vector2(17.5, -14.0)
 const AMMUNITION_TRUCK := Vector2(17.5, 12.0)
@@ -38,7 +39,7 @@ func place(on: Strip) -> void:
 	for side: float in [-1.0, 1.0]:
 		_paint(Rect2(side * (_edge - 0.6) - 0.1, -_end, 0.2, _end * 2.0), PAINT)
 		_paint(Rect2(-_edge + 1.0, side * (_end - 65.0) - 0.4, _edge * 2.0 - 2.0, 0.8), PAINT) # thresholds
-		_paint(Rect2(2.0, side * CREW_REACH * 0.5 - 0.3, _edge - 3.0, 0.6), YELLOW) # stop between these
+		_paint(Rect2(2.0, side * CREW_REACH - 0.3, _edge - 3.0, 0.6), YELLOW) # stop between these
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = _surface.commit()
 	mesh.material_override = _pavement_material()
@@ -62,7 +63,7 @@ func place(on: Strip) -> void:
 ## True while something at this point is where the crew works. The point is on the map.
 func is_with_crew(at: Vector3) -> bool:
 	var local := _strip.to_local(at.x, at.z)
-	return absf(local.y) < CREW_REACH and absf(local.x) < _edge + 2.0
+	return absf(local.y) < CREW_REACH and absf(local.x) < CREW_ASIDE
 
 
 func _add_cones() -> void:

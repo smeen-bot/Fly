@@ -58,3 +58,15 @@ extends Resource
 @export var dry_time: float = 20.0
 ## Share of its power left just before it dies. Estimate.
 @export var worn_engine: float = 0.4
+
+@export_group("Ground")
+## Hit points a part loses for each (m/s) squared it hits the ground with, and a second when it carries the whole weight at 50 m/s.
+## All estimates.
+@export var strike_harm: float = 1.1
+@export var scrape_harm: float = 3.0
+## Slower blows than this in m/s do nothing.
+@export var soft_strike: float = 0.5
+## Share of what the nozzle and the belly suffer that the engine takes too, and the hit points it gathers before something may leak or burn.
+@export var nozzle_engine: float = 0.5
+@export var belly_engine: float = 0.25
+@export var engine_jolt: float = 5.0

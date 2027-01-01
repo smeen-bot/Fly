@@ -150,6 +150,19 @@ func pavement_at(point: Vector3) -> float:
 	return _strip.middle.y if _strip.is_paved(point.x, point.z) else -INF
 
 
+func surface_at(point: Vector3) -> float:
+	return maxf(pavement_at(point), highest_drawn_at(point.x, point.z))
+
+
+func building_at(point: Vector3) -> bool:
+	# On the copy that the buildings were put up on.
+	var x := point.x - START.x
+	var z := point.z - START.y
+	var row := posmod(floori(x / PERIOD.x) + floori(z / PERIOD.y), ROWS)
+	var city := get_node_or_null("City%d" % (row + 1)) as City
+	return city != null and city.holds(Vector3(START.x + fposmod(x, PERIOD.x), point.y, START.y + row * PERIOD.y + fposmod(z, PERIOD.y)))
+
+
 ## The highway strip in the first row.
 func strip() -> Airbase.Strip:
 	return _strip

@@ -42,3 +42,4 @@ The references are git-ignored and are not part of the game.
 - The greys were judged by eye. How much darker the grey is than the white markings agrees with photo `_3.jpg` (0.38 here, 0.44 there). `SHADE` in `mesh.py`, which darkens everything, was judged by eye in the game's sun.
 - Widths and cross-sections of the body, the canopy's width, flap chords and the thickness of the tail surfaces.
 - Wing chords follow from the published span, area and sweep.
+- The ventral fins are 0.27 m and the arresting hook 0.04 m shorter than first drawn: cut by us, so that the nozzle touches the runway before them.

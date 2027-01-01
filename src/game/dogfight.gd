@@ -67,6 +67,7 @@ func _ready() -> void:
 		enemy_start = Transform3D(Basis.looking_at(Vector3.RIGHT),
 				Vector3(start.origin.x - runway_enemy_distance, start_height, start.origin.z))
 	player = spawn(PLAYER, 0, start, 0.0 if on_runway else start_speed, GROUND_ATTACK if ground_attack or holding else null)
+	player.stranded.connect(_on_stranded)
 	_pilot.take(player)
 	_pilot.pod_view_changed.connect(_show_pod_view)
 	_hud.player = _pilot
@@ -193,7 +194,7 @@ func _on_blasted(shooter: Aircraft, at: Vector3, spec: GroundWeaponSpec, hurt: b
 
 func _on_ground_target_destroyed(target: GroundTarget) -> void:
 	blow_up(target.position)
-	if _mission == null and player.alive and _heat.ground_targets.all(func(other: GroundTarget) -> bool: return not other.alive):
+	if _mission == null and player.alive and not player.is_stranded and _heat.ground_targets.all(func(other: GroundTarget) -> bool: return not other.alive):
 		_hud.message = "All ground targets destroyed"
 
 
@@ -203,6 +204,12 @@ func _on_downed(aircraft: Aircraft) -> void:
 	_hud.message = _result()
 
 
+## The player slid to a stop on the belly. A mission ends by itself.
+func _on_stranded(_aircraft: Aircraft) -> void:
+	if _mission == null:
+		_hud.message = "Belly landing. You walked away. Esc to restart"
+
+
 ## The sandbox's result. A mission reports its own.
 func _result() -> String:
 	if _mission != null:
@@ -210,6 +217,8 @@ func _result() -> String:
 	if not player.alive:
 		var why := player.damage_model.lost
 		return "You went down%s. Esc to restart" % (": " + why if why != "" else "")
+	if player.is_stranded:
+		return _hud.message
 	if enemies.all(func(enemy: Aircraft) -> bool: return not enemy.alive):
 		return "All enemies down. Esc to restart"
 	return ""

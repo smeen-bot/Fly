@@ -103,3 +103,11 @@ func test_a_bomber_is_a_bigger_target_than_a_fighter() -> void:
 		bullets.fire(_sortie.player, target.model.position + Vector3(-10.0, 7.0, 0.0), Vector3(1200.0, 0.0, 0.0), _sortie.player.spec.round_damage)
 		bullets._physics_process(STEP)
 		assert_bool(target.health < before).is_equal(target in _mission.bombers)
+
+
+func test_a_belly_landing_loses_the_mission_but_not_the_pilot() -> void:
+	_start(50000.0)
+	_sortie.player.is_stranded = true
+	_fly(STEP)
+	assert_int(_mission.outcome).is_equal(Scramble.Outcome.LOST)
+	assert_str(_mission.report()).contains("You survived")

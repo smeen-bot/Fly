@@ -7,6 +7,8 @@ extends Node3D
 signal downed(aircraft: Aircraft)
 ## Reached the ground.
 signal crashed(at: Vector3)
+## Slid to a stop without wheels to stand on. The pilot is fine, but it will not fly again.
+signal stranded(aircraft: Aircraft)
 
 ## The gun, beside the cockpit, is angled to cross the line of the nose at this distance in metres.
 const CONVERGENCE := 500.0
@@ -18,6 +20,11 @@ const FLARE_INTERVAL := 0.25
 const REACH := 10.0
 ## Share of its starting fuel below which it is worth stopping at the airbase to refuel.
 const LOW_FUEL := 0.95
+## Seconds of scraping without wheels that stop the engine, and seconds lying still after which it is stranded.
+const CHOKES := 1.0
+const SETTLES := 1.0
+## It is destroyed if the ground has to lift it farther than this many metres in one step.
+const BURIED := 1.5
 
 @export var spec: AircraftSpec
 @export var team := 0
@@ -32,6 +39,7 @@ var health := 0.0
 ## The state of each part, or null for an aircraft with nothing but health.
 var damage_model: DamageModel
 var alive := true
+var is_stranded := false
 ## Seconds until rearmed, counting down while stopped at the airbase with something missing. Otherwise 0.
 var rearming := 0.0
 ## Rearms by itself while stopped on pavement. Off where a crew does it step by step with refill().
@@ -64,6 +72,12 @@ var helmet := Vector3.ZERO
 
 ## Where each missile hangs and the scene it is made from, for rearming.
 var _rails: Array[Dictionary] = []
+## The outermost points of each mesh that hangs under a wing, for every aircraft.
+static var _outlines: Dictionary[Mesh, PackedVector3Array] = {}
+
+## Seconds it has scraped without wheels, and has lain still.
+var _scraped := 0.0
+var _still := 0.0
 var _next_round := 0.0
 var _next_flare := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -80,6 +94,7 @@ func launch(at: Transform3D, speed: float) -> void:
 	model.velocity = -model.basis.z * speed
 	if spec.damage != null:
 		damage_model = DamageModel.new(spec.damage, model)
+		damage_model.broke_off.connect(func(_title: String) -> void: _find_contacts())
 	if spec.radar != null:
 		radar = Radar.new(spec.radar)
 	transform = Transform3D(model.basis, model.position)
@@ -121,15 +136,15 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if alive and pilot != null:
 		pilot.fly(delta)
-	model.pavement = terrain.pavement_at(model.position)
+	_look_down()
 	var rolling := model.on_wheels()
-	var sink := -model.velocity.y
+	var before := model.velocity
 	model.step(delta, stick)
 	if alive and damage_model != null:
 		damage_model.step(delta)
 		_feel_damage()
 	transform = Transform3D(model.basis, model.position)
-	if model.on_wheels() and not rolling and _too_hard(sink):
+	if not spec.contacts.is_empty() and _meets_its_end(before, rolling, delta):
 		_crash()
 		return
 	_wait_for_rearming(delta)
@@ -142,7 +157,7 @@ func _physics_process(delta: float) -> void:
 		_release_countermeasures(delta)
 		if pod != null:
 			pod.track(delta)
-	if model.position.y - 1.0 < terrain.height_at(model.position.x, model.position.z):
+	if spec.contacts.is_empty() and model.position.y - 1.0 < terrain.height_at(model.position.x, model.position.z):
 		_crash()
 
 
@@ -186,20 +201,25 @@ func _feel_damage() -> void:
 	health = spec.max_health * damage_model.condition()
 	for store in $Pylons.get_children(): # what hung under a lost wing went with it
 		if store.visible and absf(store.position.x) > damage_model.cut_at("Right" if store.position.x > 0.0 else "Left"):
-			store.hide()
-			if store is Missile:
-				if store is GroundWeapon:
-					ground_weapons.erase(store)
-				elif store is RadarMissile:
-					radar_missiles.erase(store)
-				else:
-					missiles.erase(store)
-				store.queue_free()
-				_weigh_missiles()
+			_lose_store(store)
 	if damage_model.lost != "":
 		health = 0.0
 		$Smoke.emitting = true
 		_go_down()
+
+
+## Takes something off a pylon for good.
+func _lose_store(store: Node3D) -> void:
+	store.hide()
+	if store is Missile:
+		if store is GroundWeapon:
+			ground_weapons.erase(store)
+		elif store is RadarMissile:
+			radar_missiles.erase(store)
+		else:
+			missiles.erase(store)
+		store.queue_free()
+	_weigh_missiles()
 
 
 ## Marks a spot on the ground as the point of interest and turns the pod to it, if there is one. INF clears it.
@@ -288,7 +308,7 @@ func hold_fire() -> String:
 			return "NONE LEFT"
 		if radar.target() == null:
 			return "NO RADAR TARGET"
-		return "ON THE GROUND" if model.on_wheels() else ""
+		return "ON THE GROUND" if model.on_ground() else ""
 	var ground := chosen as GroundWeaponSpec
 	var at := pod.aim_point()
 	if next_ground_weapon() == null:
@@ -298,7 +318,7 @@ func hold_fire() -> String:
 	if ground.needs_lock and not pod.locked:
 		return "NO LOCK" if pod.target == null else "READY TO LOCK"
 	var way := at - model.position
-	if model.on_wheels():
+	if model.on_ground():
 		return "ON THE GROUND"
 	if way.length() > ground.reach(-way.y, model.velocity.length()):
 		return "OUT OF RANGE"
@@ -365,6 +385,7 @@ func refill() -> String:
 			damage_model.repair()
 		for store in $Pylons.get_children():
 			store.show()
+		_find_contacts()
 		return "Repaired"
 	if flares < spec.flares or chaff < spec.chaff:
 		flares = spec.flares
@@ -399,16 +420,119 @@ func _carried() -> Array[Missile]:
 	return all
 
 
-## True if the gear cannot take a touchdown sinking this fast, in m/s, at the current bank.
-func _too_hard(sink: float) -> bool:
-	return sink > spec.max_sink or model.basis.y.y < 0.0 \
-			or absf(model.basis.x.y) > sin(deg_to_rad(spec.max_landing_bank))
+## Tells the model what ground is below: the pavement, or soft ground, which only an aircraft with contact points rolls on.
+func _look_down() -> void:
+	model.pavement = terrain.pavement_at(model.position)
+	model.soft = model.pavement == -INF
+	if spec.contacts.is_empty():
+		return
+	if not model.ground.is_valid():
+		model.ground = terrain.ground_below
+	if model.soft and model.position.y - terrain.height_at(model.position.x, model.position.z) < FlightModel.NEAR_GROUND:
+		model.pavement = terrain.surface_at(model.position)
+
+
+## Gathers every point that can touch the ground: what is left of the airframe, and what hangs under the wings.
+func _find_contacts() -> void:
+	if spec.contacts.is_empty():
+		return
+	model.contacts.clear()
+	for contact in model.airframe_contacts():
+		if contact.part != FlightModel.WHEEL and contact.part != "Engine":
+			if not damage_model.parts.has(contact.part):
+				contact.part += "Right" if contact.at.x > 0.0 else "Left"
+			if damage_model.parts[contact.part].gone:
+				continue
+		model.contacts.append(contact)
+	for store: Node3D in $Pylons.get_children():
+		if not store.visible or store.is_queued_for_deletion():
+			continue
+		var hung: MeshInstance3D = store if store is MeshInstance3D else store.get_node("Model")
+		var place := store.transform if hung == store else store.transform * hung.transform
+		for point in _outline(hung.mesh):
+			model.contacts.append(FlightModel.Contact.new(store.name, place * point))
+
+
+## The points of a mesh that stick out farthest in some directions all round.
+static func _outline(mesh: Mesh) -> PackedVector3Array:
+	if mesh not in _outlines:
+		var hull := (mesh.create_convex_shape() as ConvexPolygonShape3D).points
+		var found := PackedVector3Array()
+		for around in 16:
+			for along: float in [-1.0, -0.3, -0.05, 0.05, 0.3, 1.0]:
+				var way := Vector3(cos(TAU * around / 16.0), sin(TAU * around / 16.0), along)
+				var farthest := hull[0]
+				for point in hull:
+					if point.dot(way) > farthest.dot(way):
+						farthest = point
+				if farthest not in found:
+					found.append(farthest)
+		_outlines[mesh] = found
+	return _outlines[mesh]
+
+
+## What the ground did to it in this step. before is its velocity ahead of the step, and rolling whether it was on its wheels.
+## True if that destroyed it.
+func _meets_its_end(before: Vector3, rolling: bool, delta: float) -> bool:
+	if model.position.y - terrain.height_at(model.position.x, model.position.z) > FlightModel.NEAR_GROUND:
+		return terrain.building_at(model.position)
+	var sink := -before.dot(terrain.ground_below(model.position).normal)
+	var touching := model.contacts.filter(func(contact: FlightModel.Contact) -> bool: return contact.touching)
+	if model.on_wheels() or not touching.is_empty():
+		if not alive or terrain.surface_at(model.position) <= 0.0 or model.lifted > BURIED or sink > spec.max_belly_sink and (model.soft or model.scraping()):
+			return true
+	for contact in model.contacts:
+		if terrain.building_at(model.position + model.basis * contact.at):
+			return true
+	if model.on_wheels():
+		if not rolling and sink > spec.max_sink: # the legs take what they can of it
+			damage_model.lose_gear()
+			model.velocity.y = -sqrt(sink * sink - spec.max_sink * spec.max_sink)
+		elif model.soft and before.length() > spec.grass_speed:
+			damage_model.lose_gear()
+			model.velocity.y = minf(before.y, 0.0)
+	elif model.gear > 0.0 and model.gear < 1.0:
+		var wheels := Vector3(0.0, lerpf(-1.0, spec.main_wheels.y, model.gear), spec.main_wheels.z)
+		if model.scraping() or model.ground_at(model.position).distance_to(model.position + model.basis * wheels) < 0.0:
+			damage_model.lose_gear()
+	var hurt: Dictionary[String, Vector2] = {} # the hardest blow to each part, and what all its points scrape together
+	for contact: FlightModel.Contact in touching:
+		if contact.part == FlightModel.WHEEL:
+			continue
+		if contact.part == "Engine" or damage_model.parts.has(contact.part):
+			var so_far: Vector2 = hurt.get(contact.part, Vector2.ZERO)
+			hurt[contact.part] = Vector2(maxf(so_far.x, contact.impact), so_far.y + contact.load * contact.slide * delta)
+		elif contact.impact > spec.store_hold:
+			var store: Node3D = $Pylons.get_node_or_null(contact.part)
+			if store != null and store.visible and not store.is_queued_for_deletion():
+				var hung: MeshInstance3D = store if store is MeshInstance3D else store.get_node("Model")
+				$Damage.drop(hung.mesh, global_transform.affine_inverse() * hung.global_transform)
+				_lose_store(store)
+	for part in hurt:
+		damage_model.scrape(part, hurt[part].x, hurt[part].y)
+	_feel_damage()
+	_lie(delta)
+	return false
+
+
+## Without wheels under it, scraping soon stops the engine, and lying still is the end of the flight.
+func _lie(delta: float) -> void:
+	if model.on_wheels() or not model.scraping() or not alive:
+		_still = 0.0
+		return
+	_scraped += delta
+	if _scraped > CHOKES and model.running():
+		damage_model.choke_engine()
+	_still = _still + delta if model.velocity.length() < 0.5 else 0.0
+	if _still > SETTLES and not is_stranded:
+		is_stranded = true
+		stranded.emit(self)
 
 
 func _wait_for_rearming(delta: float) -> void:
 	var complete := health == spec.max_health and model.fuel >= LOW_FUEL * spec.start_fuel and flares == spec.flares and chaff == spec.chaff and _carried().size() == _rails.size() \
 			and model.chute == FlightModel.Chute.PACKED
-	if not rearms_itself or not alive or complete or not model.on_wheels() or model.velocity.length() > 0.5:
+	if not rearms_itself or not alive or complete or model.soft or not model.on_wheels() or model.velocity.length() > 0.5:
 		rearming = 0.0
 		return
 	if rearming == 0.0:
@@ -447,6 +571,7 @@ func _weigh_missiles() -> void:
 		model.load_mass += missile.spec.mass
 		model.load_drag_area += missile.spec.drag_area()
 		model.load_moment += missile.spec.mass * missile.position.x
+	_find_contacts()
 
 
 func _release_countermeasures(delta: float) -> void:

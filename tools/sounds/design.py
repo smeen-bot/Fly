@@ -47,6 +47,13 @@ save(sys.argv[2], 'Nordisk luftmakt', [
         noise(0, LOOP, 'brown', gain=0, filt=lp(700)),
         {**noise(0, LOOP, 'pink', gain=0, filt=bp(1300, 0.5)), 'drive': 0.8},
     ], chain={'eq': {'low_cut_hz': 35}}, trim_db=-4),
+    loop('scrape', 'Metal dragged over a runway: a harsh grinding rush with a few screeching tones in it.', [
+        rough({**noise(0, LOOP, 'white', gain=-4, filt=bp(2300, 0.6)), 'drive': 0.7}, 31, 0.5),
+        rough(noise(0, LOOP, 'pink', gain=-2, filt=bp(700, 0.6)), 17, 0.45),
+        rough(noise(0, LOOP, 'brown', gain=-3, filt=lp(240)), 9, 0.4),
+        rough(tone(0, LOOP, 1370, 'saw', gain=-22, filt=bp(2600, 0.7)), 13, 0.7),
+        rough(tone(0, LOOP, 2210, 'saw', gain=-25, filt=bp(3400, 0.7)), 23, 0.8),
+    ], chain={'eq': {'low_cut_hz': 50}, 'saturation': {'drive': 0.5, 'mix': 0.5}}, trim_db=-4),
     gun('gun_vulcan', 'M61 Vulcan, 100 rounds a second: heard as one low tearing buzz.', 100, -4),
     gun('gun_gsh301', 'GSh-301, 25 rounds a second: slower, each round almost separate.', 25, 0),
     loop('seeker_search', 'Missile seeker with nothing in view: a low, uneven growl.', [

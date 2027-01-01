@@ -153,28 +153,23 @@ func test_lands_from_a_final_approach_and_stops_on_the_runway() -> void:
 	assert_float(Airbase.pavement_at(plane.model.position)).is_equal(Airbase.middle().y)
 
 
-func test_touching_down_too_hard_too_banked_or_off_the_pavement_is_a_crash(sink: float, bank: float, aside: float,
-		survives: bool, _test_parameters := [[3.0, 0.0, 0.0, true], [9.0, 0.0, 0.0, false], [3.0, 0.4, 0.0, false],
-		[3.0, 0.0, 60.0, false]]) -> void:
+func test_only_a_hard_touchdown_is_a_crash(sink: float, bank: float, aside: float, survives: bool, keeps_gear: bool,
+		_test_parameters := [[3.0, 0.0, 0.0, true, true], [9.0, 0.0, 0.0, false, false], [3.0, 0.4, 0.0, true, true],
+		[3.0, 0.0, 60.0, true, false]]) -> void:
 	var plane := _landing(sink, bank, aside)
 	_run(plane, 2.0)
 	assert_bool(plane.alive).is_equal(survives)
+	assert_bool(plane.model.gear_lost).is_equal(not keeps_gear)
 
 
-func test_landing_without_gear_is_a_crash() -> void:
-	var plane := _landing(3.0)
-	plane.model.gear_down = false
-	plane.model.gear = 0.0
-	_run(plane, 4.0)
-	assert_bool(plane.alive).is_false()
-
-
-func test_rolling_off_into_the_grass_is_a_crash() -> void:
+func test_rolling_off_into_the_grass_breaks_the_gear_off() -> void:
 	var plane := _parked()
 	plane.model.velocity = -Airbase.frame().basis.z * 30.0
 	plane.stick = Vector3(0.0, 1.0, 0.0)
 	_run(plane, 10.0)
-	assert_bool(plane.alive).is_false()
+	assert_bool(plane.alive).is_true()
+	assert_bool(plane.model.gear_lost).is_true()
+	assert_float(plane.health).is_less(plane.spec.max_health)
 
 
 func test_brakes_stop_it_much_sooner_than_rolling() -> void:

@@ -71,7 +71,7 @@ func _cut(part: String, box: AABB) -> void:
 	var halves := split(instance.mesh, place, box)
 	instance.mesh = halves[0]
 	if halves[1] != null:
-		_drop(halves[1], place)
+		drop(halves[1], place)
 
 
 static func _read(mesh: Mesh) -> Array:
@@ -111,8 +111,8 @@ static func split(mesh: Mesh, place: Transform3D, box: AABB) -> Array[ArrayMesh]
 	return halves
 
 
-## Lets a piece tumble down behind the aircraft.
-func _drop(mesh: Mesh, place: Transform3D) -> void:
+## Lets a piece tumble down behind the aircraft, until it lies on the ground.
+func drop(mesh: Mesh, place: Transform3D) -> void:
 	var piece := MeshInstance3D.new()
 	piece.mesh = mesh
 	# Turns about its own middle instead of the aircraft's.
@@ -127,11 +127,25 @@ func _drop(mesh: Mesh, place: Transform3D) -> void:
 	var speed := _aircraft.model.velocity
 	var turn := pivot.basis
 	var axis := Vector3(1.0, 0.4, 0.7).normalized()
+	var box := mesh.get_aabb()
+	var terrain := _aircraft.terrain
+	var lying := [false] # an array, as a lambda gets its own copy of anything simpler
 	var fall := pivot.create_tween()
 	fall.tween_method(func(time: float) -> void:
+			if lying[0] or terrain == null: # gone with the sortie
+				return
 			# Air stops it within about 300 m, and it sinks at up to 40 m/s.
 			pivot.position = from + speed * (1.0 - exp(-0.8 * time)) / 0.8 + Vector3.DOWN * 40.0 * (time - (1.0 - exp(-0.25 * time)) / 0.25)
-			pivot.basis = turn.rotated(axis, 5.0 * time),
+			pivot.basis = turn.rotated(axis, 5.0 * time)
+			var ground := terrain.ground_below(pivot.position)
+			if ground.distance_to(pivot.position) > box.size.length():
+				return
+			var lowest := INF
+			for i in 8:
+				lowest = minf(lowest, ground.distance_to(pivot.position + pivot.basis * (box.get_endpoint(i) - middle)))
+			if lowest < 0.0:
+				pivot.position.y -= lowest / ground.normal.y
+				lying[0] = true,
 			0.0, FALL_TIME, FALL_TIME)
 	fall.tween_callback(pivot.queue_free)
 

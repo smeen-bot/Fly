@@ -414,7 +414,7 @@ func _draw_instruments(plane: Aircraft) -> void:
 	_draw_damage(plane)
 	if plane.rearming > 0.0:
 		_text(Vector2(0.0, size.y * 0.72), "Rearming  %d s" % ceili(plane.rearming), 24, INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	if plane.alive and model.stall > 0.05 and not model.on_wheels():
+	if plane.alive and model.stall > 0.05 and not model.on_ground():
 		_text(Vector2(0.0, size.y * 0.72), "STALL", 28, WARNING, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if plane.alive and model.gear > 0.0 and model.indicated_speed() > GEAR_WARNING * model.spec.gear_speed:
 		_text(Vector2(0.0, size.y * 0.76), "TOO FAST FOR GEAR", 28, WARNING, HORIZONTAL_ALIGNMENT_CENTER, size.x)

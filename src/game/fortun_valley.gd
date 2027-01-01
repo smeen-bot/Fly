@@ -113,6 +113,7 @@ func _add_player() -> void:
 	else: # over the real fjord, with Skjolden ahead
 		player.launch(Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(FortunLand.START.x + 3300.0, start_height, FortunLand.START.y + 2450.0)), start_speed)
 	player.downed.connect(_on_downed)
+	player.stranded.connect(_on_stranded)
 	player.crashed.connect(_explode.bind(EXPLOSION))
 	add_child(player)
 	$Bullets.targets.append(player)
@@ -364,6 +365,15 @@ func _on_vehicle_destroyed(vehicle: GroundTarget) -> void:
 func _on_downed(aircraft: Aircraft) -> void:
 	$Bullets.targets.erase(aircraft)
 	_hud.message = "You went down"
+	_try_again()
+
+
+func _on_stranded(_aircraft: Aircraft) -> void:
+	_hud.message = "Belly landing. You walked away"
+	_try_again()
+
+
+func _try_again() -> void:
 	get_tree().create_timer(retry, false).timeout.connect(_start_again.bind(from_strip)) # not the tree itself, which would outlive this try
 
 

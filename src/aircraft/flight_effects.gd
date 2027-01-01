@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 	var model := _aircraft.model
 	_plume = move_toward(_plume, model.plume(), plume_rate * delta)
 	_burn()
-	var flying := _aircraft.alive and not model.on_wheels()
+	var flying := _aircraft.alive and not model.on_ground()
 	_vapour = move_toward(_vapour, vapour(model.g_load, model.alpha) if flying else 0.0, vapour_rate * delta)
 	for root: GPUParticles3D in [$RootRight, $RootLeft]:
 		root.emitting = _vapour > 0.0

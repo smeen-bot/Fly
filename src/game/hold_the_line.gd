@@ -179,6 +179,8 @@ func _judge() -> void:
 		_decide(Outcome.LOST, "All our vehicles are lost. The road to Sola is open.")
 	elif not _sortie.player.alive:
 		_decide(Outcome.LOST, "You went down.")
+	elif _sortie.player.is_stranded:
+		_decide(Outcome.LOST, "You survived, but the jet cannot fly again.")
 
 
 func _decide(result: Outcome, reason: String) -> void:

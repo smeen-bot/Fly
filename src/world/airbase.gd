@@ -3,7 +3,7 @@ extends Node3D
 ## Sola, on levelled ground by the sea: two runways, a taxiway, and an apron with shelters, a hangar, a control tower and
 ## what else an air force base needs around it.
 ## Where it lies is static, so the terrain can level the ground and aircraft can find the pavement without this node.
-## Local -Z is the direction of the first runway, +X its right. The buildings are scenery: nothing collides with them.
+## Local -Z is the direction of the first runway, +X its right. Aircraft with contact points crash into the buildings.
 
 ## A runway with the pavement that belongs to it, on level ground.
 class Strip:
@@ -51,6 +51,8 @@ static var _strips: Array[Strip] = [
 	Strip.new(Vector3(-15500.0, 7.0, 4000.0), 109.2, ["10", "28"], _with_apron(45.0, 2448.0), Rect2(-520.0, -1290.0, 590.0, 2580.0), 150.0),
 	Strip.new(Vector3(-14765.5, 7.0, 3718.0), 2.0, ["36", "18"], [Rect2(-30.0, -1352.0, 60.0, 2704.0)], Rect2(-70.0, -1420.0, 140.0, 2840.0), 150.0),
 ]
+## What building_at() looks through, in the first strip's own frame.
+static var _boxes: Array[AABB] = []
 ## The ground lies this far below the pavement, so the two do not flicker.
 const KERB := 0.15
 ## How far from the runway end an aircraft starts.
@@ -133,6 +135,19 @@ static func pavement_at(point: Vector3) -> float:
 		if strip.is_paved(point.x, point.z):
 			return strip.middle.y
 	return -INF
+
+
+## True inside a building, each as a box. The open shelters, which a jet can taxi into, and the windsocks do not count.
+static func building_at(point: Vector3) -> bool:
+	var at := frame().affine_inverse() * point
+	if not strips()[0].levelled.has_point(Vector2(at.x, at.z)) or at.y > 60.0:
+		return false
+	if _boxes.is_empty():
+		for building: Array in BUILDINGS:
+			if building[0] not in ["shelter_open", "windsock"]:
+				_boxes.append(Transform3D(Basis(Vector3.UP, deg_to_rad(building[3])), Vector3(building[1], 0.0, building[2])) \
+						* (load(MODELS + building[0] + ".res") as Mesh).get_aabb())
+	return _boxes.any(func(box: AABB) -> bool: return box.has_point(at))
 
 
 ## True on the levelled ground, where nothing should grow, or within margin metres of it.

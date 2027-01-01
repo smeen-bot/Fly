@@ -52,14 +52,11 @@ const GEAR_CATCHES := 0.5
 ## none on photos of the real jet.
 @export var main_wheels := Vector3(0.0, -1.8, 1.16)
 @export var parked_pitch: float = 0.0
-## All the rest here are estimates. The nose cannot rise past this on the ground, or the tail would scrape.
-@export var tail_scrape_pitch: float = 15.0
-## Metres the legs sink under the parked weight, and how fast they stop bouncing, per second.
+## All the rest here are estimates. Metres the legs sink under the parked weight, and how fast they stop bouncing, per second.
 @export var leg_travel: float = 0.15
 @export var leg_damping: float = 12.0
-## Hardest landing the gear survives: sinking in m/s, and degrees of bank.
+## Hardest landing the gear survives, sinking in m/s.
 @export var max_sink: float = 6.0
-@export var max_landing_bank: float = 12.0
 ## Grip as a share of the weight on the wheels: rolling freely, braking, and sideways.
 @export var rolling_friction: float = 0.035
 @export var brake_grip: float = 0.4
@@ -71,6 +68,26 @@ const GEAR_CATCHES := 0.5
 @export var nose_weight: float = 0.35
 ## Seconds stopped on the pavement until the aircraft is rearmed and repaired.
 @export var rearm_time: float = 5.0
+
+@export_group("Ground contact")
+## Outermost points of the airframe by the damage part they belong to, measured on the model: the centre and the right side, which
+## is mirrored. "Engine" is the nozzle. Empty = it crashes as soon as its middle is within a metre of the ground.
+@export var contacts: Dictionary[String, PackedVector3Array] = {}
+## Kilogram square metres against pitching. Estimate, near published F-16 simulation models.
+@export var pitch_inertia: float = 75700.0
+## Metres the legs can give before they hit their stop, and metres between the main wheels. The second is the published figure.
+@export var leg_stop: float = 0.2
+@export var wheel_track: float = 2.36
+## Everything below is an estimate. Friction of metal sliding on pavement and on grass, and of wheels rolling on grass.
+@export var belly_friction: float = 0.35
+@export var grass_friction: float = 0.5
+@export var grass_rolling: float = 0.25
+## Faster than this in m/s, the gear breaks off on grass.
+@export var grass_speed: float = 30.0 / 3.6
+## Sinking into the ground faster than this in m/s without wheels destroys the aircraft.
+@export var max_belly_sink: float = 6.0
+## What hangs under the wings comes off when it hits the ground faster than this in m/s.
+@export var store_hold: float = 2.5
 
 @export_group("Drag chute")
 ## Square metres of drag with the canopy full, or 0 for an aircraft without a chute.

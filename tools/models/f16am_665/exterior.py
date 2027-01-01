@@ -400,7 +400,8 @@ def ventral_fins():
     lean = math.radians(15)
     out = (math.sin(lean), -math.cos(lean))
     sections = []
-    for down, front, back in ((-.06, 2.72, 4.12), (.62, 3.05, 4.10)):
+    # Cut short of the real fins' depth, so that the nozzle touches the runway before them.
+    for down, front, back in ((-.06, 2.72, 4.12), (.34, 2.915, 4.11)):
         sections.append(((.56 + out[0] * down, -.72 + out[1] * down, front), back - front, .03, (math.cos(lean), math.sin(lean), 0)))
     pair("VentralFin", panel(sections, [0, 0], [1, 1]), "Tail", "paint", smooth=30)
 
@@ -519,7 +520,7 @@ def details():
         muzzle.faces += [(row * 14 + i, row * 14 + (i + 1) % 14, (row + 1) * 14 + (i + 1) % 14, (row + 1) * 14 + i) for i in range(14)]
     add("GunPort", muzzle, "Fuselage", "metal_dark", smooth=40)
     # The hook under the tail.
-    hook = rod((0, -.95, 3.25), (0, -.70, 5.35), .032, .026).joined(rod((0, -.70, 5.35), (0, -.79, 5.47), .045, .03))
+    hook = rod((0, -.95, 3.25), (0, -.66, 5.35), .032, .026).joined(rod((0, -.66, 5.35), (0, -.75, 5.47), .045, .03))
     add("ArrestingHook", hook, "Fuselage", "metal", smooth=40)
     # Lights: red left, green right, white at the back.
     for side, material in ((1, "light_green"), (-1, "light_red")):

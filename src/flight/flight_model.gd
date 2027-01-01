@@ -24,8 +24,39 @@ const WEAK_ENGINE := 0.6
 ## Flame starts to show behind the nozzle at this throttle.
 const PLUME_THROTTLE := 0.85
 
+## Points this close to the ground in metres touch it, and the ground is looked at below this height.
+const SKIN := 0.01
+const NEAR_GROUND := 40.0
+## Rounds in which the touching points share out the load.
+const CONTACT_ROUNDS := 12
+## The Contact.part of the wheels at the end of their legs' travel, which roll instead of scrape.
+const WHEEL := "Wheel"
+
 enum Flaps { RAISED, TAKE_OFF, LANDING }
 enum Chute { PACKED, OUT, GONE }
+
+
+## A point of the outside that can touch the ground, and what the last step did to it.
+class Contact:
+	## The damage part, the name of the store, or WHEEL.
+	var part: String
+	## In the aircraft's own axes.
+	var at: Vector3
+	var touching := false
+	## Speed in m/s at which it met the ground, and at which it slides over it.
+	var impact := 0.0
+	var slide := 0.0
+	## Share of the aircraft's weight it carries.
+	var load := 0.0
+	var _ground: Plane
+	var _arm: Vector3
+	var _push := 0.0
+	var _rub := Vector3.ZERO
+
+	func _init(p_part: String, p_at: Vector3) -> void:
+		part = p_part
+		at = p_at
+
 
 var spec: AircraftSpec
 var position := Vector3.ZERO
@@ -72,6 +103,14 @@ var gear_lost := false
 var skid := 0.0
 ## Height of the pavement below, or -INF where there is none to roll on.
 var pavement := -INF
+## The ground there is soft, so wheels dig in.
+var soft := false
+## Gives the ground below a point as a Plane. Not set, it is level at the height of the pavement.
+var ground: Callable
+## Everything that can touch the ground.
+var contacts: Array[Contact] = []
+## Metres the ground had to lift it in the last step to get everything above it.
+var lifted := 0.0
 ## Newtons the wheels carry. Zero in the air.
 var wheel_load := 0.0
 var braking := false
@@ -86,6 +125,22 @@ var air_brakes := 0.0
 func _init(p_spec: AircraftSpec) -> void:
 	spec = p_spec
 	fuel = spec.start_fuel
+	contacts = airframe_contacts()
+
+
+## The points of the airframe that can touch the ground, both sides, and the wheels' stops.
+func airframe_contacts() -> Array[Contact]:
+	var found: Array[Contact] = []
+	if spec.contacts.is_empty():
+		return found
+	for part in spec.contacts:
+		for at in spec.contacts[part]:
+			for side: float in [1.0, -1.0] if at.x > 0.0 else [1.0]:
+				found.append(Contact.new(part, at * Vector3(side, 1.0, 1.0)))
+	var stop := spec.main_wheels + Vector3.UP * spec.leg_stop
+	for wheel: Vector3 in [Vector3(spec.wheel_track * 0.5, 0.0, 0.0), Vector3(spec.wheel_track * -0.5, 0.0, 0.0), Vector3(0.0, 0.0, -spec.wheelbase)]:
+		found.append(Contact.new(WHEEL, stop + wheel))
+	return found
 
 
 ## Kilograms with everything it carries.
@@ -126,9 +181,32 @@ func on_wheels() -> bool:
 	return wheel_load > 0.0
 
 
-## Raises or lowers the gear. It stays down while the aircraft stands on it.
+## True while the airframe or something under the wings touches the ground, whatever the wheels do.
+func scraping() -> bool:
+	return contacts.any(func(contact: Contact) -> bool: return contact.touching and contact.part != WHEEL)
+
+
+## True while anything touches the ground.
+func on_ground() -> bool:
+	return on_wheels() or scraping()
+
+
+## Tears the gear off for good.
+func lose_gear() -> void:
+	gear_lost = true
+	gear_down = false
+	gear = 0.0
+	wheel_load = 0.0
+
+
+## The ground below a point of the world.
+func ground_at(point: Vector3) -> Plane:
+	return ground.call(point) if ground.is_valid() else Plane(Vector3.UP, pavement)
+
+
+## Raises or lowers the gear. It stays as it is on the ground.
 func toggle_gear() -> void:
-	if on_wheels():
+	if on_ground():
 		return
 	gear_down = not gear_down and not gear_lost
 
@@ -250,6 +328,7 @@ func step(delta: float, stick: Vector3) -> void:
 	position += velocity * delta
 
 	_rotate(delta, stick, Vector2(wings.z, wings.w))
+	_touch_ground(delta)
 
 
 ## Lift coefficient of a wing meeting the air at this angle in radians.
@@ -295,7 +374,7 @@ func _grip(delta: float) -> void:
 	var grip := wheel_load / mass() * delta
 	var along := velocity.dot(forward)
 	var across := velocity.dot(right)
-	var slowing := spec.rolling_friction + (spec.brake_grip if braking else 0.0)
+	var slowing := (spec.grass_rolling if soft else spec.rolling_friction) + (spec.brake_grip if braking else 0.0)
 	velocity += forward * (move_toward(along, 0.0, slowing * grip) - along)
 	velocity += right * (move_toward(across, 0.0, spec.side_grip * grip) - across)
 
@@ -309,10 +388,72 @@ func _steer_on_wheels(delta: float, steering: float) -> void:
 	rates.y = lerpf(rates.y, turn, 1.0 - exp(-STEERING_RATE * weight * delta))
 	rates.z += (LEG_STIFFNESS * basis.x.y - LEG_SWAY_DAMPING * rates.z) * weight * delta
 	rates.x -= spec.nose_weight * weight * delta
-	var pitch := asin(clampf(-basis.z.y, -1.0, 1.0))
-	var past := pitch - clampf(pitch, deg_to_rad(spec.parked_pitch), deg_to_rad(spec.tail_scrape_pitch))
+	var past := minf(asin(clampf(-basis.z.y, -1.0, 1.0)) - deg_to_rad(spec.parked_pitch), 0.0)
 	if past != 0.0:
 		rates.x -= (LEG_STIFFNESS * past + LEG_SWAY_DAMPING * rates.x) * weight * delta
+
+
+## Lets every point that reached the ground push up and rub where it is, which also turns the aircraft, and then lifts the
+## aircraft until nothing is below the ground.
+func _touch_ground(delta: float) -> void:
+	var touching: Array[Contact] = []
+	var near := not contacts.is_empty() and ground_at(position).distance_to(position) < NEAR_GROUND
+	lifted = 0.0
+	for contact in contacts:
+		contact.touching = false
+		contact.load = 0.0
+		if not near or contact.part == WHEEL and gear < 1.0:
+			continue
+		contact._arm = basis * contact.at
+		contact._ground = ground_at(position + contact._arm)
+		var gap := contact._ground.distance_to(position + contact._arm)
+		if gap > SKIN:
+			continue
+		lifted = maxf(lifted, -gap / contact._ground.normal.y)
+		contact.touching = true
+		contact._push = 0.0
+		contact._rub = Vector3.ZERO
+		contact.impact = maxf(-_speed_at(contact).dot(contact._ground.normal), 0.0)
+		touching.append(contact)
+	if touching.is_empty():
+		return
+	var rubbing := spec.grass_friction if soft else spec.belly_friction
+	for i in CONTACT_ROUNDS:
+		for contact in touching:
+			var up := contact._ground.normal
+			var push := maxf(contact._push - _speed_at(contact).dot(up) * _mass_at(contact, up), 0.0)
+			_strike(contact, up * (push - contact._push))
+			contact._push = push
+			if contact.part == WHEEL: # _grip() does its rubbing
+				continue
+			var slide := _speed_at(contact).slide(up)
+			if slide.length() < 0.0001:
+				continue
+			var rub := (contact._rub - slide * _mass_at(contact, slide.normalized())).limit_length(rubbing * push)
+			_strike(contact, rub - contact._rub)
+			contact._rub = rub
+	for contact in touching:
+		contact.slide = _speed_at(contact).slide(contact._ground.normal).length()
+		contact.load = contact._push / (mass() * GRAVITY * delta)
+	position.y += lifted
+
+
+## Metres a second a touching point moves at, in the world.
+func _speed_at(contact: Contact) -> Vector3:
+	return velocity + (basis * Vector3(rates.x, -rates.y, -rates.z)).cross(contact._arm)
+
+
+## Kilograms a blow on a touching point has to move along a unit vector: less than the whole, as the aircraft also turns.
+func _mass_at(contact: Contact, way: Vector3) -> float:
+	var turn := contact._arm.cross(way) * basis
+	return 1.0 / (1.0 / mass() + turn.dot(turn / Vector3(spec.pitch_inertia, spec.yaw_inertia, spec.roll_inertia)))
+
+
+## Hits the aircraft at a touching point with this many newton seconds.
+func _strike(contact: Contact, blow: Vector3) -> void:
+	velocity += blow / mass()
+	var turn := contact._arm.cross(blow) * basis / Vector3(spec.pitch_inertia, spec.yaw_inertia, spec.roll_inertia)
+	rates += Vector3(turn.x, -turn.y, -turn.z)
 
 
 func _move_flaps_and_gear(delta: float) -> void:
@@ -320,9 +461,7 @@ func _move_flaps_and_gear(delta: float) -> void:
 	flaps = move_toward(flaps, wanted, delta * (spec.flap_lower_rate if wanted > flaps else spec.flap_raise_rate))
 	gear = move_toward(gear, 1.0 if gear_down else 0.0, spec.gear_rate * delta)
 	if gear > AircraftSpec.GEAR_CATCHES and indicated_speed() > spec.gear_speed:
-		gear_lost = true
-		gear_down = false
-		gear = 0.0
+		lose_gear()
 
 
 func _fill_chute(delta: float) -> void:

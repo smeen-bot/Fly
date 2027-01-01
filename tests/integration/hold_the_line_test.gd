@@ -116,6 +116,13 @@ func test_lost_when_the_player_goes_down() -> void:
 	assert_int(_mission.outcome).is_equal(HoldTheLine.Outcome.LOST)
 
 
+func test_a_belly_landing_loses_the_mission() -> void:
+	_sortie.player.is_stranded = true
+	_mission._judge()
+	assert_int(_mission.outcome).is_equal(HoldTheLine.Outcome.LOST)
+	assert_str(_mission.report()).contains("You survived")
+
+
 func test_every_wave_has_four_tanks_and_too_many_vehicles_for_one_loadout() -> void:
 	_run(2.0 * _mission.wave_gap + 1.0)
 	for column in _mission._columns:

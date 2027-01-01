@@ -157,17 +157,27 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     Only the F-16AM has them.
   - Estimates: reading the 445 to 685 figures as the air pushing the flaps up, the half-out point, no damage from
     lost gear, no change in trim. The MiG-29s never use either.
-- Airbase (`src/world/airbase.gd`): Sola's two runways, with a taxiway and an apron beside 10/28. The terrain is levelled around them. Buildings are scenery: nothing hits them.
+- Airbase (`src/world/airbase.gd`): Sola's two runways, with a taxiway and an apron beside 10/28. The terrain is levelled around them. Flying into a building destroys the jet, except the open shelters, which can be taxied into.
   - Around the apron: four hardened shelters, a maintenance hangar, a fire station, a squadron building, the control tower, a fuel
     depot, a radar dome, blast walls and floodlight masts. Two windsocks by the runway. Built by `tools/models/build.gd`.
   - The pavement (`src/world/pavement.gdshader`) wears photo scans of asphalt and concrete (`assets/textures/airbase`, CC0), with
     rubber where jets touch down and worn paint. They are looks only: grip is the same everywhere.
-  - The wheels carry the jet on the pavement only, with the gear fully down. The mouse or Q and E steer. Ctrl brakes once
+  - The wheels carry the jet with the gear fully down, and on grass only below 30 km/h: faster, the gear breaks off. The mouse or Q and E steer. Ctrl brakes once
     the throttle is at zero. The gear cannot be raised while standing on it.
-  - Sinking faster than 6 m/s, banking more than 12 degrees or leaving the pavement is a crash.
+  - The whole F-16AM can touch the ground (`_touch_ground()` in `src/flight/flight_model.gd`): about 50 points on its outline, with what hangs
+    under the wings, push and rub where they are. A wingtip swings it round, the nozzle pushes the nose down, and nothing sinks in.
+  - The nozzle touches at 12.9 degrees nose up with the legs free and 11.4 with the full weight on them. The real limit is 15 (T.O. 1F-16A-1);
+    ours comes from the model's shape, whose ventral fins and hook are shortened a little so that the nozzle is first.
+  - Touching down faster than 6 m/s breaks the gear off, and hitting the ground without wheels that fast destroys the jet. So do water,
+    steep ground, and any contact after being shot down.
+  - Damage goes to the part that touches: the square of the blow's speed, plus the load it carries times the metres it slides. A hard blow breaks
+    the wingtip. The nozzle and the belly pass some on to the engine. What hangs under the wings comes off without exploding.
+  - Belly landing: a second of scraping stops the engine, and the jet slides 570 m on grass or 800 m on pavement from 270 km/h. Then the flight is over: a
+    message in the sandbox, a new try in Fortun valley, and a lost mission, though the pilot lives. No rearming.
+  - Sparks, dust and a grinding sound where it scrapes hardest (`src/aircraft/scrape.gd`). The MiG-29 and Tu-95 have no contact points and crash as before.
   - Stopping for 5 s refills missiles, flares and fuel and repairs damage. Torn-off gear cannot be repaired, because
     without gear there is no landing.
-  - Estimates: every figure under Wheels in the aircraft spec except the wheels' lowest point (the model), the level stand (photos) and the wheelbase (published).
+  - Estimates: every figure under Ground contact in the aircraft spec except the points and the wheel track, all under Ground in the damage spec, and every figure under Wheels in the aircraft spec except the wheels' lowest point (the model), the level stand (photos) and the wheelbase (published).
 - Explosions: an air burst when an aircraft is shot down, burning wreckage where it hits (`src/combat/`), drawn by the
   Pyrolux Lite add-on (`addons/pyrolux_fx`, MIT, github.com/kai777123/godot-4-free-fire-vfx, commit 2576f34).
 - Destroyed vehicles smoke for 20 seconds (`SMOKE_TIME` in `src/combat/ground_target.gd`), buildings for good.

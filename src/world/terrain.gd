@@ -79,6 +79,26 @@ func pavement_at(point: Vector3) -> float:
 	return Airbase.pavement_at(point)
 
 
+## Height of what one would stand on at a point seen from above: the pavement, or the ground as it is drawn. 0 is water.
+func surface_at(point: Vector3) -> float:
+	return maxf(pavement_at(point), height_at(point.x, point.z))
+
+
+## The ground below a point as a plane. The edge of the pavement is no slope.
+func ground_below(point: Vector3) -> Plane:
+	var up := Vector3.UP
+	if pavement_at(point) == -INF:
+		up = Vector3(height_at(point.x - 1.0, point.z) - height_at(point.x + 1.0, point.z), 2.0,
+				height_at(point.x, point.z - 1.0) - height_at(point.x, point.z + 1.0)).normalized()
+	return Plane(up, Vector3(point.x, surface_at(point), point.z))
+
+
+## True inside a building.
+func building_at(point: Vector3) -> bool:
+	var city := get_node_or_null("City") as City
+	return Airbase.building_at(point) or city != null and city.holds(point)
+
+
 ## True if no ground stands between two points.
 func clear_between(from: Vector3, to: Vector3) -> bool:
 	if minf(from.y, to.y) > peak:

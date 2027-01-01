@@ -16,10 +16,9 @@ const RUDDER_ANGLE := 20.0
 const LEADING_EDGE_ANGLE := 25.0
 ## How fast the surfaces follow the stick, per second.
 const FOLLOW := 12.0
-## What slides up each leg under the jet's weight, by the wheel it carries, and the farthest it goes in metres.
+## What slides up each leg under the jet's weight, by the wheel it carries. It rises at most the spec's leg_stop.
 const STRUTS: Dictionary[String, Array] = {"NoseWheel": ["NoseFork"], "MainWheelRight": ["MainHubRight", "MainLinksRight"],
 		"MainWheelLeft": ["MainHubLeft", "MainLinksLeft"]}
-const TRAVEL := 0.2
 ## The drag chute's lines: how many, and metres back to the canopy's rim and out to it.
 const CHUTE_LINES := 16
 const CHUTE_RIM := Vector2(11.0, 2.4)
@@ -105,7 +104,7 @@ func _roll_wheels(delta: float) -> void:
 		var leg: Node3D = _parts[STRUTS[title][0]].get_parent()
 		var drop := -(leg.global_basis * end.normalized()).y
 		var under := model.pavement - (leg.global_transform * (end + _parts[STRUTS[title][0]].basis * wheel.position)).y + radius
-		var slide := clampf(under / drop, 0.0, TRAVEL) if rolling else 0.0
+		var slide := clampf(under, 0.0, _aircraft.spec.leg_stop) / drop if rolling else 0.0
 		for part: String in STRUTS[title]:
 			_parts[part].position = end - end.normalized() * slide
 
@@ -134,4 +133,31 @@ func _chute_lines() -> ArrayMesh:
 
 
 func _turn(part: String, degrees: float) -> void:
-	_parts[part].basis = _rest[part] * Basis(Vector3.RIGHT, deg_to_rad(degrees))
+	var surface := _parts[part]
+	surface.basis = _rest[part] * Basis(Vector3.RIGHT, deg_to_rad(degrees))
+	var model := _aircraft.model
+	if not is_finite(model.pavement) or surface.mesh == null or _is_clear(surface):
+		return
+	# The ground holds it back: turn it only as far as it gets.
+	var clear := 0.0
+	var blocked := 1.0
+	for i in 6:
+		var share := (clear + blocked) * 0.5
+		surface.basis = _rest[part] * Basis(Vector3.RIGHT, deg_to_rad(degrees * share))
+		if _is_clear(surface):
+			clear = share
+		else:
+			blocked = share
+	surface.basis = _rest[part] * Basis(Vector3.RIGHT, deg_to_rad(degrees * clear))
+
+
+## True if no corner of the box around a surface is below the ground.
+func _is_clear(surface: MeshInstance3D) -> bool:
+	var model := _aircraft.model
+	var place := Transform3D(model.basis, model.position) * transform * surface.transform
+	var ground := model.ground_at(model.position)
+	var box := surface.mesh.get_aabb()
+	for i in 8:
+		if not ground.is_point_over(place * box.get_endpoint(i)):
+			return false
+	return true

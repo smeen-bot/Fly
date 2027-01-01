@@ -335,3 +335,33 @@ func test_without_enemies_the_valley_is_empty_and_still_loops() -> void:
 	empty._physics_process(1.0)
 	assert_int(empty.jumps).is_equal(1)
 	assert_bool(empty._pause_choices().has("Turn enemies on")).is_true()
+
+
+func test_a_belly_landing_on_the_strip_ends_the_try_and_gets_no_service() -> void:
+	var player := _game.player
+	var strip := _game.land.strip()
+	player.launch(strip.frame() * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(6.0)), Vector3(0.0, 1.9, 600.0)), 72.0)
+	player.model.velocity = -strip.frame().basis.z * 72.0 + Vector3.DOWN * 1.5
+	player.model.throttle = 0.0
+	player.pilot = null
+	player._find_contacts()
+	player.flares = 0
+	for i in 60 * 25:
+		player._physics_process(STEP)
+		_game._serve(STEP)
+	assert_bool(player.alive).is_true()
+	assert_bool(player.is_stranded).is_true()
+	assert_int(player.flares).is_equal(0)
+	assert_str(_game._hud.message).contains("walked away")
+	assert_float(absf(strip.to_local(player.model.position.x, player.model.position.z).x)).is_less(10.0)
+
+
+func test_houses_are_solid_on_every_copy_of_a_row() -> void:
+	var row := 1
+	var houses: PackedFloat32Array = _game.land._data.rows[row].buildings
+	assert_int(houses.size()).is_greater(City.STRIDE)
+	var middle := Vector3(houses[0] + FortunLand.START.x, 0.0, houses[1] + FortunLand.START.y + row * FortunLand.PERIOD.y)
+	middle.y = _game.land.height_at(middle.x, middle.z) + houses[5] * 0.5
+	for by: Vector3 in [Vector3.ZERO, Vector3(FortunLand.PERIOD.x, 0.0, -FortunLand.PERIOD.y)]:
+		assert_bool(_game.land.building_at(middle + by)).is_true()
+		assert_bool(_game.land.building_at(middle + by + Vector3.UP * houses[5])).is_false()

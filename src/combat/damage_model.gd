@@ -71,6 +71,8 @@ var oil := 1.0
 var oil_leaking := false
 ## Why it can no longer fly, or "".
 var lost := ""
+## Hit points of scraping the engine has gathered but not felt yet.
+var _jolt := 0.0
 var rng := RandomNumberGenerator.new()
 
 var _model: FlightModel
@@ -91,6 +93,7 @@ func repair() -> void:
 	oil = 1.0
 	oil_leaking = false
 	lost = ""
+	_jolt = 0.0
 	for part_spec in spec.parts:
 		for side: String in SIDES if part_spec.mirrored else [""]:
 			var part := Part.new(part_spec, side)
@@ -143,6 +146,40 @@ func burst(at: Vector3, damage: float) -> void:
 		var turn := rng.randf_range(0.0, TAU)
 		var way := Vector3(sqrt(1.0 - up * up) * cos(turn), up, sqrt(1.0 - up * up) * sin(turn))
 		_hit_along(at, at + way * spec.fragment_reach, each)
+	_settle()
+
+
+## A part hits the ground at this many m/s and then scrapes along it: work is the share of the weight it carries times metres slid.
+## "Engine" is the nozzle.
+func scrape(title: String, impact: float, work: float) -> void:
+	var harm := spec.scrape_harm * work / 50.0
+	if impact > spec.soft_strike:
+		harm += spec.strike_harm * impact * impact
+	var nozzle := title == "Engine"
+	if nozzle:
+		title = "FuselageRear"
+	if title.begins_with("Fuselage"):
+		_jolt += harm * (spec.nozzle_engine if nozzle else spec.belly_engine)
+		if _jolt > spec.engine_jolt:
+			_hit("Engine", _jolt / parts["Engine"].spec.toughness)
+			_jolt = 0.0
+	_wear(title, harm)
+	if title.begins_with("Wing") and not works(title):
+		var side := "Left" if title.ends_with("Left") else "Right"
+		_break_wing(SECTIONS.find(title.trim_suffix(side)), side)
+	_settle()
+
+
+## The ground tore the gear off.
+func lose_gear() -> void:
+	for title: String in ["GearNose", "GearMainLeft", "GearMainRight"]:
+		_wear(title, INF)
+	_model.lose_gear()
+
+
+## The intake under the belly swallowed the runway.
+func choke_engine() -> void:
+	_wear("Engine", INF)
 	_settle()
 
 
@@ -342,9 +379,7 @@ func _apply() -> void:
 	_model.steadiness = Vector2(lerpf(0.2, 1.0, stabilisers), lerpf(0.15, 1.0, parts["Fin"].condition()))
 	_model.engine = lerpf(spec.worn_engine, 1.0, parts["Engine"].condition()) if works("Engine") else 0.0
 	if not (works("GearNose") and works("GearMainLeft") and works("GearMainRight")) and not _model.gear_lost:
-		_model.gear_lost = true
-		_model.gear_down = false
-		_model.gear = 0.0
+		_model.lose_gear()
 
 
 ## The chance that goes with this much damage.

@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://src/combat/aim9m.tscn" id="aim9m"]
 [ext_resource type="PackedScene" path="res://src/combat/aim120.tscn" id="aim120"]
 [ext_resource type="Script" path="res://src/aircraft/damage_looks.gd" id="looks"]
+[ext_resource type="PackedScene" path="res://src/aircraft/scrape.tscn" id="scrape"]
 
 [sub_resource type="Gradient" id="Gradient_8"]
 colors = PackedColorArray(0.1, 0.1, 0.1, 0.8, 0.43, 0.45, 0.48, 0)
@@ -226,6 +227,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, -0.405, 1.0)
 
 [node name="InnerLeft" parent="Pylons" instance=ExtResource("aim120")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, -0.405, 1.0)
+
+[node name="Scrape" parent="." instance=ExtResource("scrape")]
 
 [node name="Effects" parent="." instance=ExtResource("effects")]
 

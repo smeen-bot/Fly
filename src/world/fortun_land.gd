@@ -57,7 +57,13 @@ static func jump_line(z: float) -> float:
 
 ## The row a point is in, from 0 to ROWS - 1.
 static func row_at(at: Vector3) -> int:
-	return posmod(floori((at.x - START.x) / PERIOD.x) + floori((at.z - START.y) / PERIOD.y), ROWS)
+	var copy := copy_at(at)
+	return posmod(copy.x + copy.y, ROWS)
+
+
+## Which copy of a row a point is in: periods along and across from the first row.
+static func copy_at(at: Vector3) -> Vector2i:
+	return Vector2i(floori((at.x - START.x) / PERIOD.x), floori((at.z - START.y) / PERIOD.y))
 
 
 ## From a place to the one of its copies that is nearest to a point. The nearest two are never both closer than 10 km.

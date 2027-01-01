@@ -264,6 +264,35 @@ func test_every_weapon_can_be_chosen_and_asked_whether_it_may_fire() -> void:
 		assert_str(_game.player.hold_fire()).is_not_null()
 
 
+func test_only_enemies_in_the_same_row_are_marked() -> void:
+	var hud: FortunHud = _game._hud
+	for row in FortunLand.ROWS:
+		for post in _game.posts:
+			if post.row != row:
+				continue
+			_put_player(post.vehicle.position + Vector3(0.0, 400.0, 300.0))
+			for other in _game.posts:
+				var there := other.vehicle.position
+				if other.row != row:
+					assert_bool(hud._is_marked(there)).is_false()
+				elif there.distance_to(_game.player.model.position) < 9000.0:
+					assert_bool(hud._is_marked(there)).is_true()
+			# The same row again, over the mountains.
+			assert_bool(hud._is_marked(post.vehicle.position + Vector3(FortunLand.PERIOD.x, 0.0, -FortunLand.PERIOD.y))).is_false()
+
+
+func test_the_strip_is_marked_all_along_its_own_row_and_nowhere_else() -> void:
+	var hud: FortunHud = _game._hud
+	var middle := _game.land.strip().middle
+	for row in FortunLand.ROWS:
+		for along: float in [1600.0, 10000.0, FortunLand.PERIOD.x - 10.0]:
+			_put_player(Vector3(FortunLand.START.x + along, 400.0, FortunLand.START.y + row * FortunLand.PERIOD.y + 3840.0))
+			_game._process(0.0)
+			assert_bool(hud._is_marked(hud._base())).is_equal(row == 0)
+			if row == 0:
+				assert_vector(hud._base()).is_equal_approx(middle, Vector3.ONE * 0.01)
+
+
 func test_gun_kills_what_is_there() -> void:
 	for post in _game.posts:
 		assert_bool(post.vehicle.gun_proof).is_false()

@@ -232,6 +232,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     one other job every 3 s: chute, repairs, flares and chaff, then one weapon at a time. Leave whenever you like. Enemies stay 3 km away. The rates are estimates.
     Land coming down the valley: from the other end a hill stands in a normal glide path. In simulation the F-16 stops after 480 m with chute and brakes, and
     lifts off after 510 m with everything loaded.
+  - Only enemies and the strip in the row the jet is in get an icon or an arrow (Andrew, 2026-12-31). What the pod looks at keeps its brackets in any row.
   - Esc opens the pause menu that every mode has (`src/game/sortie.gd`). Always the ground attack loadout.
   - Without enemies: a switch in the main menu, and in the pause menu, where it starts the flight again. Kept until the game is closed.
   - Later, once the landing feels good: a column that attacks the strip.

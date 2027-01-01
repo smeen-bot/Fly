@@ -133,6 +133,8 @@ func _draw_enemy(plane: Aircraft, enemy: Aircraft) -> void:
 ## Shows the way home from afar.
 func _draw_base(plane: Aircraft) -> void:
 	var base := _base()
+	if not _is_marked(base):
+		return
 	var gap := base.distance_to(plane.model.position)
 	if gap < BASE_IN_SIGHT:
 		return
@@ -143,6 +145,11 @@ func _draw_base(plane: Aircraft) -> void:
 	draw_line(at + Vector2(-9.0, 0.0), at + Vector2(9.0, 0.0), INK, 2.0, true)
 	_text(at + Vector2(-80.0, -10.0), "%s  %.1f km" % [_base_name(), gap / 1000.0], 14, INK,
 			HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+
+
+## Whether what is at this place gets a marker.
+func _is_marked(_there: Vector3) -> bool:
+	return true
 
 
 ## Where to land.
@@ -184,7 +191,7 @@ func _draw_ground_targets(plane: Aircraft) -> void:
 	for target in plane.heat.ground_targets:
 		var there := target.centre()
 		var gap := there.distance_to(plane.model.position)
-		if not target.alive or gap > GROUND_MARK_RANGE:
+		if not target.alive or gap > GROUND_MARK_RANGE or (target != plane.pod.target and not _is_marked(there)):
 			continue
 		if target.team != plane.team and (nearest == null or gap < nearest.centre().distance_to(plane.model.position)):
 			nearest = target

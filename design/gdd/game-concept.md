@@ -1,4 +1,4 @@
-# Fly: game concept
+# Nordisk luftmakt: game concept
 
 A 3D jet combat game in Godot 4.8 with a Norwegian theme, like Fjord Defenders: War Thunder-like flying,
 with Ace Combat-like missions later. Colours follow the Fjord Defenders art bible.
@@ -213,7 +213,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     (Elbit 967), 17 degrees across to fit the glass of this model, with larger type. It can only be read well zoomed in.
   - Helmet display (`src/game/helmet_display.gd`): War Thunder's TARGO display, which is what it gives the Norwegian F-16AM. It is off within 5.7 degrees of the HUD and
     29.2 degrees of the instruments. How War Thunder tests that is a guess. It shows no missile warnings and does not mark enemies by itself.
-    Its launch zone is only for the AIM-120A, and only the longest range, because Fly has no figures for the rest.
+    Its launch zone is only for the AIM-120A, and only the longest range, because the game has no figures for the rest.
   - Helmet lock: 3 goes on from close combat to a zone the helmet aims, 1.5 by 3 degrees, within 60 degrees of the nose and 18.5 km. Z looks there for 0.2 s and locks what it finds.
     War Thunder's figures. The MiG-29 has no such mode here.
   - The left screen has the radar's picture, the right one the HUD again. Live gauges: airspeed and Mach, altimeter, horizon, gear lights. All others are painted on.

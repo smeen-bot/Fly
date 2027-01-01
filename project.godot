@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Fly"
+config/name="Nordisk luftmakt"
 run/main_scene="res://src/game/menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 

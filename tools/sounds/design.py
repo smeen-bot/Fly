@@ -1,4 +1,4 @@
-"""Fly's sounds, designed for sfx-skill (MIT, github.com/owoevan-dev/sfx-skill, commit c28bc08, run outside the game).
+"""Sounds for Nordisk luftmakt, designed for sfx-skill (MIT, github.com/owoevan-dev/sfx-skill, commit c28bc08, run outside the game).
 
 SFX = that repo's skills/sound-effects/scripts folder, with its requirements.txt installed.
   python design.py SFX project.json
@@ -33,7 +33,7 @@ def gun(sid, notes, rate, weight):
               'saturation': {'drive': 0.5, 'mix': 0.6}}, trim_db=-3)
 
 
-save(sys.argv[2], 'Fly', [
+save(sys.argv[2], 'Nordisk luftmakt', [
     loop('engine', 'Jet engine at a distance: a broad roar under a thin turbine whine.', [
         noise(0, LOOP, 'brown', gain=-5, filt=lp(420)),
         noise(0, LOOP, 'pink', gain=-3, filt=bp(900, 0.5)),

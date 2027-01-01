@@ -45,9 +45,11 @@ theme_override_constants/separation = 24
 [node name="Title" type="Label" parent="Screen/Column"]
 theme_type_variation = &"Title"
 theme_override_colors/font_color = Color(0.09, 0.14, 0.2, 1)
-text = "Fly"
+text = "Nordisk luftmakt"
 
 [node name="Choices" type="VBoxContainer" parent="Screen/Column"]
+custom_minimum_size = Vector2(420, 0)
+size_flags_horizontal = 0
 unique_name_in_owner = true
 theme_override_constants/separation = 14
 

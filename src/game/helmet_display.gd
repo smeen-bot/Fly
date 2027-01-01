@@ -212,7 +212,7 @@ func _draw_radar_target(plane: Aircraft) -> void:
 				var seconds := int(gap.length() / closing)
 				_write(Vector2(0.54, 0.68) * size + Vector2(0.0, _type() * 1.3), "T %02d:%02d" % [seconds / 60, seconds % 60])
 			break
-	if plane.chosen is not RadarMissileSpec: # Fly knows no launch zone for the AIM-9M
+	if plane.chosen is not RadarMissileSpec: # the game knows no launch zone for the AIM-9M
 		return
 	var reach := (plane.chosen as RadarMissileSpec).reach(plane.model.position.y, -contact.velocity.normalized().dot(way.normalized()))
 	var scale_top := reach * 1.25

@@ -204,6 +204,8 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   textures of colour, relief, roughness, metal and shade (`assets/models/units`), and four levels of detail. What they are based on is in
   `SOURCES.md` there. The MiG-29's paint starts from `mig29.svg` and the Tu-95MS's from `tu95.svg`.
   The weapons wear the F-16AM's repeating worn paint. Their stencils (`stencils.png`, by `tools/models/paint_stencils.py`) are in words of our own.
+  Their edges are bevelled, and seams, hatches, screws and lugs are shapes of their own. The F-16AM's outer edges have a 3 mm bevel. Parallax mapping
+  is left out: on seams this thin it changed nothing that could be seen.
   - The Tu-95MS's eight propellers turn in pairs against each other (`src/aircraft/propellers.gd`), at 3.5 turns a second
     instead of the real 12.5, which would seem to turn backwards at 60 frames a second. Shot down, they run to a stop.
 - F-16AM model (`assets/models/f16am_665`): the Norwegian jet 665 in its 5000 flight hours paint, made for this game with Blender scripts in

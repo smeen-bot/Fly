@@ -172,6 +172,22 @@ def sky(material, split):
     material.node_tree.links.new(split.outputs[0], node.inputs[0])
 
 
+BEVELLED = ("Fuselage", "Wings", "Tail", "External Stores", "Landing Gear")
+
+
+def bevel(work, width=.003):
+    """Takes the knife edge off plates and boxes, so that their edges catch the light. Thin edges stay as they are."""
+    def deep(face, edge):
+        a, b = (v.co for v in edge.verts)
+        way = (b - a).normalized()
+        return max(((v.co - a) - way * (v.co - a).dot(way)).length for v in face.verts)
+    edges = [e for e in work.edges if len(e.link_faces) == 2 and e.is_convex and e.calc_face_angle(0) > math.radians(50)
+             and e.calc_length() > width * 3 and all(deep(f, e) > width * 3 for f in e.link_faces)]
+    if edges:
+        bmesh.ops.bevel(work, geom=edges, offset=width, offset_type="OFFSET", segments=1, profile=.5, affect="EDGES", clamp_overlap=True)
+        bmesh.ops.dissolve_degenerate(work, edges=work.edges, dist=.0002)
+
+
 def add(name, part, collection, material, smooth=30, hinge=None):
     """One object. With a hinge, two points on its axis, it sits at the first and its own x axis runs along the hinge."""
     place = Matrix()
@@ -193,6 +209,8 @@ def add(name, part, collection, material, smooth=30, hinge=None):
     bmesh.ops.remove_doubles(work, verts=work.verts, dist=.0004)
     bmesh.ops.dissolve_degenerate(work, edges=work.edges, dist=.0002)
     bmesh.ops.recalc_face_normals(work, faces=work.faces)
+    if collection in BEVELLED and material in ("paint", "gear_white", "gear_metal"):
+        bevel(work)
     for edge in work.edges:
         edge.smooth = len(edge.link_faces) == 2 and edge.calc_face_angle(0) < math.radians(smooth)
     for face in work.faces:

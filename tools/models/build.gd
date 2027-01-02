@@ -46,7 +46,6 @@ func _init() -> void:
 		return
 	_tu95_propeller_blur()
 	_weapons()
-	_sam()
 	_warehouse()
 	_fuel_tank()
 	_ammunition()
@@ -64,6 +63,7 @@ func _weapons() -> void:
 	_targeting_pod()
 	_pylon()
 	_triple_rack()
+	_sam()
 	_stores()
 
 
@@ -92,13 +92,13 @@ func _aim9m() -> void:
 	var at := Vector3(0, 0, NOSE)
 	var grey := Color("#c3c8cb")
 	var olive := Color("#77766e")
-	_add("detail", _turn(at, [[0.0, 0.0], [0.006, 0.02], [0.025, 0.033], [0.05, 0.038]], 16), DARK)
-	_add("detail", _turn(at, [[0.05, 0.039], [0.13, 0.05], [0.24, 0.0605], [0.33, 0.0635], [0.72, 0.0635]], 16), olive)
-	_add("detail", _turn(at, [[0.72, 0.0635], [2.84, 0.0635]], 16), grey)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.006, 0.02], [0.025, 0.033], [0.05, 0.038]], 36), DARK)
+	_add("detail", _turn(at, [[0.05, 0.039], [0.13, 0.05], [0.24, 0.0605], [0.33, 0.0635], [0.72, 0.0635]], 36), olive)
+	_add("detail", _turn(at, [[0.72, 0.0635], [2.84, 0.0635]], 36), grey)
 	# Live round: a yellow warhead band and a brown motor band, muted to suit the art guide.
 	for band: Array in [[0.94, 1.0, Color("#a39c7e")], [1.2, 1.25, Color("#6e655a")], [0.7, 0.72, Color("#4b5056")], [2.2, 2.215, Color("#8e979d")]]:
-		_add("detail", _turn(at, [[band[0], 0.0635], [band[0], 0.0645], [band[1], 0.0645], [band[1], 0.0635]], 16), band[2])
-	_add("detail", _turn(at, [[2.84, 0.0635], [2.87, 0.058], [2.87, 0.04], [2.8, 0.03], [2.8, 0.0]], 16), DARK)
+		_add("detail", _turn(at, [[band[0], 0.0635], [band[0], 0.0645], [band[1], 0.0645], [band[1], 0.0635]], 36), band[2])
+	_add("detail", _turn(at, [[2.84, 0.0635], [2.87, 0.058], [2.87, 0.04], [2.8, 0.03], [2.8, 0.0]], 36), DARK)
 	for i in 4:
 		# Double-delta canards, then wings with the spinning rolleron at each trailing tip.
 		_chipped_fin(i, at, [[0.05, 0.24, 0.52, 0.016], [0.14, 0.4, 0.55, 0.012], [0.28, 0.575, 0.605, 0.004]], olive)
@@ -107,6 +107,8 @@ func _aim9m() -> void:
 	for hanger: float in [0.86, 1.3, 2.08]:
 		_add("detail", _loft([_ring(NOSE + hanger, 0.0, 0.02, 0.072, 0.0, 6.0, 8), _ring(NOSE + hanger + 0.07, 0.0, 0.02, 0.072, 0.0, 6.0, 8)]), DARK)
 	_screws(at, [0.34, 0.69, 0.75, 1.17, 2.78], 0.0635)
+	_seam(at, 0.52, 0.0635)
+	_seam(at, 1.56, 0.0635)
 	_stencil(0, at, 1.32, 0.0635, 0.03)
 	_stencil(3, at, 2.24, 0.0635, 0.022)
 	_stencil(4, at, 1.01, 0.0635, 0.016)
@@ -118,20 +120,22 @@ func _r73() -> void:
 	const NOSE := TAIL - 2.93
 	var at := Vector3(0, 0, NOSE)
 	var white := Color("#d8dcdd")
-	_add("detail", _turn(at, [[0.0, 0.0], [0.01, 0.03], [0.04, 0.05], [0.085, 0.058]], 16), DARK)
-	_add("detail", _turn(at, [[0.085, 0.06], [0.2, 0.0735], [0.34, 0.0815], [0.42, 0.0825], [2.76, 0.0825]], 16), white)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.01, 0.03], [0.04, 0.05], [0.085, 0.058]], 36), DARK)
+	_add("detail", _turn(at, [[0.085, 0.06], [0.2, 0.0735], [0.34, 0.0815], [0.42, 0.0825], [2.76, 0.0825]], 36), white)
 	for band: float in [1.62, 1.75, 1.88]:
-		_add("detail", _turn(at, [[band, 0.0825], [band, 0.0835], [band + 0.07, 0.0835], [band + 0.07, 0.0825]], 16), DARK)
+		_add("detail", _turn(at, [[band, 0.0825], [band, 0.0835], [band + 0.07, 0.0835], [band + 0.07, 0.0825]], 36), DARK)
 	for joint: float in [0.62, 1.13, 1.37]:
-		_add("detail", _turn(at, [[joint, 0.0825], [joint, 0.0835], [joint + 0.012, 0.0835], [joint + 0.012, 0.0825]], 16), Color("#8c9196"))
+		_add("detail", _turn(at, [[joint, 0.0825], [joint, 0.0835], [joint + 0.012, 0.0835], [joint + 0.012, 0.0825]], 36), Color("#8c9196"))
 	# The narrower thrust-vectoring section, open at the back.
-	_add("detail", _turn(at, [[2.76, 0.0825], [2.78, 0.07], [2.93, 0.066], [2.93, 0.05], [2.84, 0.035], [2.84, 0.0]], 16), Color("#33383d"))
+	_add("detail", _turn(at, [[2.76, 0.0825], [2.78, 0.07], [2.93, 0.066], [2.93, 0.05], [2.84, 0.035], [2.84, 0.0]], 36), Color("#33383d"))
 	for i in 4:
 		_chipped_fin(i, at, [[0.05, 0.13, 0.33, 0.014], [0.125, 0.23, 0.32, 0.006]], white)
 		_chipped_fin(i, at, [[0.06, 0.36, 0.52, 0.016], [0.195, 0.5, 0.6, 0.006]], white)
 		_chipped_fin(i, at, [[0.07, 2.02, 2.7, 0.016], [0.255, 2.17, 2.7, 0.01]], white)
 		_chipped_fin(i, at, [[0.09, 2.71, 2.82, 0.014], [0.255, 2.71, 2.79, 0.008]], Color("#a3a9b0"))
 	_screws(at, [0.6, 0.66, 1.11, 1.36, 2.74], 0.0825)
+	_seam(at, 0.95, 0.0825)
+	_hatch(at, 1.42, 1.56, 90.0, 0.05, 0.0825)
 	_stencil(15, at, 1.385, 0.0825, 0.036)
 	_save("r73", {"detail": _worn(0.5)})
 
@@ -142,16 +146,20 @@ func _aim120() -> void:
 	const R := 0.0889
 	var at := Vector3(0, 0, NOSE)
 	var grey := Color("#c3c8cb")
-	_add("detail", _turn(at, [[0.0, 0.0], [0.02, 0.012], [0.15, 0.042], [0.32, 0.068], [0.5, 0.084], [0.6, R]], 18), Color("#d8d6cc")) # radome
-	_add("detail", _turn(at, [[0.6, R], [3.6, R]], 18), grey)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.02, 0.012], [0.15, 0.042], [0.32, 0.068], [0.5, 0.084], [0.6, R]], 36), Color("#d8d6cc")) # radome
+	_add("detail", _turn(at, [[0.6, R], [3.6, R]], 36), grey)
 	for band: Array in [[1.2, 1.25, Color("#a39c7e")], [1.75, 1.8, Color("#6e655a")], [0.6, 0.615, Color("#4b5056")], [2.95, 2.965, Color("#8e979d")]]:
-		_add("detail", _turn(at, [[band[0], R], [band[0], R + 0.001], [band[1], R + 0.001], [band[1], R]], 18), band[2])
-	_add("detail", _turn(at, [[3.6, R], [3.66, 0.08], [3.66, 0.055], [3.56, 0.04], [3.56, 0.0]], 18), DARK)
+		_add("detail", _turn(at, [[band[0], R], [band[0], R + 0.001], [band[1], R + 0.001], [band[1], R]], 36), band[2])
+	_add("detail", _turn(at, [[3.6, R], [3.66, 0.08], [3.66, 0.055], [3.56, 0.04], [3.56, 0.0]], 36), DARK)
 	for i in 4:
 		# Triangular wings in the middle, and the tail fins that steer it.
 		_chipped_fin(i, at, [[0.075, 1.72, 2.2, 0.014], [0.265, 2.13, 2.2, 0.006]], grey)
 		_chipped_fin(i, at, [[0.075, 3.12, 3.5, 0.014], [0.315, 3.36, 3.5, 0.006]], grey)
 	_screws(at, [0.64, 1.17, 1.28, 2.93, 3.56], R)
+	_seam(at, 0.95, R)
+	_seam(at, 2.62, R)
+	_lugs(at, [1.45, 2.05, 2.75], R)
+	_hatch(at, 1.32, 1.5, 0.0, 0.06, R)
 	_stencil(1, at, 2.22, R, 0.034)
 	_stencil(3, at, 3.0, R, 0.026)
 	_save("aim120", {"detail": _worn(0.5)})
@@ -163,11 +171,11 @@ func _r77() -> void:
 	const R := 0.1
 	var at := Vector3(0, 0, NOSE)
 	var white := Color("#d8dcdd")
-	_add("detail", _turn(at, [[0.0, 0.0], [0.02, 0.018], [0.15, 0.052], [0.35, 0.082], [0.55, R]], 18), Color("#b9bcb4")) # radome
-	_add("detail", _turn(at, [[0.55, R], [3.55, R]], 18), white)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.02, 0.018], [0.15, 0.052], [0.35, 0.082], [0.55, R]], 36), Color("#b9bcb4")) # radome
+	_add("detail", _turn(at, [[0.55, R], [3.55, R]], 36), white)
 	for band: Array in [[0.55, 0.57, DARK], [1.15, 1.165, Color("#8c9196")], [1.6, 1.66, DARK], [2.6, 2.615, Color("#8c9196")]]:
-		_add("detail", _turn(at, [[band[0], R], [band[0], R + 0.001], [band[1], R + 0.001], [band[1], R]], 18), band[2])
-	_add("detail", _turn(at, [[3.55, R], [3.6, 0.09], [3.6, 0.06], [3.48, 0.04], [3.48, 0.0]], 18), DARK)
+		_add("detail", _turn(at, [[band[0], R], [band[0], R + 0.001], [band[1], R + 0.001], [band[1], R]], 36), band[2])
+	_add("detail", _turn(at, [[3.55, R], [3.6, 0.09], [3.6, 0.06], [3.48, 0.04], [3.48, 0.0]], 36), DARK)
 	for i in 4:
 		# Long narrow wings, and the lattice fins as two thick plates across the airflow with ribs between.
 		_chipped_fin(i, at, [[0.09, 1.75, 2.75, 0.014], [0.17, 1.95, 2.75, 0.008]], white)
@@ -176,6 +184,9 @@ func _r77() -> void:
 		for x: float in [0.14, 0.21, 0.28, 0.345]:
 			_add("detail", _fin(i, at, [[x, 3.3, 3.372, 0.16], [x + 0.008, 3.3, 3.372, 0.16]]), Color("#a3a9b0"))
 	_screws(at, [0.6, 1.14, 1.19, 2.58, 3.5], R)
+	_seam(at, 2.1, R)
+	_lugs(at, [1.3, 2.3], R)
+	_hatch(at, 0.75, 0.95, 0.0, 0.07, R)
 	_stencil(16, at, 1.25, R, 0.045)
 	_save("r77", {"detail": _worn(0.5)})
 
@@ -188,17 +199,21 @@ func _agm65d() -> void:
 	const R := 0.152
 	var at := Vector3(0, 0, NOSE)
 	var olive := Color("#5f6148")
-	_add("detail", _turn(at, [[0.0, 0.0], [0.015, 0.06], [0.05, 0.095], [0.09, 0.115]], 20), Color("#1c1a22")) # the infrared eye
-	_add("detail", _turn(at, [[0.09, 0.118], [0.13, 0.135]], 20), Color("#7a4034"))
-	_add("detail", _turn(at, [[0.13, 0.135], [0.24, R], [2.3, R], [2.42, 0.135]], 20), olive)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.015, 0.06], [0.05, 0.095], [0.09, 0.115]], 36), Color("#1c1a22")) # the infrared eye
+	_add("detail", _turn(at, [[0.09, 0.118], [0.13, 0.135]], 36), Color("#7a4034"))
+	_add("detail", _turn(at, [[0.13, 0.135], [0.24, R], [2.3, R], [2.42, 0.135]], 36), olive)
 	for band: Array in [[0.62, 0.66, Color("#a08a3c")], [1.5, 1.54, Color("#6b4a34")], [1.02, 1.03, DARK]]:
-		_add("detail", _turn(at, [[band[0], R], [band[0], R + 0.001], [band[1], R + 0.001], [band[1], R]], 20), band[2])
-	_add("detail", _turn(at, [[2.42, 0.135], [2.48, 0.125], [2.48, 0.09], [2.36, 0.05], [2.36, 0.0]], 20), DARK)
+		_add("detail", _turn(at, [[band[0], R], [band[0], R + 0.001], [band[1], R + 0.001], [band[1], R]], 36), band[2])
+	_add("detail", _turn(at, [[2.42, 0.135], [2.48, 0.125], [2.48, 0.09], [2.36, 0.05], [2.36, 0.0]], 36), DARK)
 	for i in 4:
 		# Long delta wings, and the control fins close behind them.
 		_chipped_fin(i, at, [[0.14, 1.15, 2.12, 0.022], [0.36, 1.9, 2.12, 0.01]], olive.darkened(0.12))
 		_chipped_fin(i, at, [[0.13, 2.17, 2.4, 0.022], [0.35, 2.2, 2.4, 0.01]], olive.darkened(0.2))
 	_screws(at, [0.3, 0.99, 1.06, 2.26], R, 16)
+	_seam(at, 2.22, R)
+	_lugs(at, [0.95, 1.45], R)
+	_hatch(at, 0.72, 0.92, 0.0, 0.1, R)
+	_hatch(at, 1.1, 1.3, 90.0, 0.08, R)
 	_stencil(2, at, 1.56, R, 0.03, Color("#b8b49a"))
 	_stencil(3, at, 1.06, R, 0.024, Color("#b8b49a"))
 	_save("agm65d", {"detail": _worn(0.7)})
@@ -211,12 +226,12 @@ func _gbu62() -> void:
 	var at := Vector3(0, 0, NOSE)
 	var olive := Color("#5b5f4a")
 	var grey := Color("#8b9196")
-	_add("detail", _turn(at, [[0.0, 0.0], [0.0, 0.025], [0.1, 0.035], [0.1, 0.055]], 20), DARK)
-	_add("detail", _turn(at, [[0.1, 0.055], [0.3, 0.1], [0.55, 0.13], [0.75, R], [1.35, R], [1.7, 0.12]], 20), olive)
-	_add("detail", _turn(at, [[0.34, 0.1075], [0.34, 0.1085], [0.4, 0.116], [0.4, 0.1145]], 20), Color("#b99a2e")) # live bomb
-	_add("detail", _turn(at, [[1.7, 0.12], [2.36, 0.085], [2.38, 0.0]], 20), grey)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.0, 0.025], [0.1, 0.035], [0.1, 0.055]], 36), DARK)
+	_add("detail", _turn(at, [[0.1, 0.055], [0.3, 0.1], [0.55, 0.13], [0.75, R], [1.35, R], [1.7, 0.12]], 36), olive)
+	_add("detail", _turn(at, [[0.34, 0.1075], [0.34, 0.1085], [0.4, 0.116], [0.4, 0.1145]], 36), Color("#b99a2e")) # live bomb
+	_add("detail", _turn(at, [[1.7, 0.12], [2.36, 0.085], [2.38, 0.0]], 36), grey)
 	# The wing kit's backbone, on top, with the wings folded back along it.
-	_add("detail", _block(Vector3(-0.075, 0.11, NOSE + 0.6), Vector3(0.075, 0.175, NOSE + 1.75)), grey)
+	_add("detail", _case(Vector3(-0.075, 0.11, NOSE + 0.6), Vector3(0.075, 0.175, NOSE + 1.75)), grey)
 	for i in 4:
 		_chipped_fin(i, at, [[0.07, 1.98, 2.32, 0.014], [0.25, 2.08, 2.32, 0.008]], grey)
 	_screws(at, [0.78, 1.33], R)
@@ -231,14 +246,17 @@ func _gbu62() -> void:
 
 func _targeting_pod() -> void:
 	var grey := Color("#7d848b")
-	_add("detail", _turn(Vector3.ZERO, [[-0.95, 0.19], [-0.6, 0.195], [0.75, 0.195], [1.05, 0.15], [1.1, 0.0]], 24), grey)
+	_add("detail", _turn(Vector3.ZERO, [[-0.95, 0.19], [-0.6, 0.195], [0.75, 0.195], [1.05, 0.15], [1.1, 0.0]], 36), grey)
 	# The wedge-shaped window at the front.
 	_add("detail", _loft([_ring(-1.24, 0.0, 0.03, 0.1, -0.1, 8.0, 24), _ring(-0.95, 0.0, 0.155, 0.16, -0.16, 5.0, 24)]), Color("#173a30"))
-	_add("detail", _turn(Vector3.ZERO, [[-0.95, 0.0], [-0.95, 0.19]], 24), DARK)
+	_add("detail", _turn(Vector3.ZERO, [[-0.95, 0.0], [-0.95, 0.19]], 36), DARK)
 	for joint: float in [-0.55, 0.2, 0.7]:
-		_add("detail", _turn(Vector3.ZERO, [[joint, 0.195], [joint, 0.197], [joint + 0.012, 0.197], [joint + 0.012, 0.195]], 24), DARK)
-	_add("detail", _block(Vector3(-0.05, 0.15, -0.5), Vector3(0.05, 0.42, 0.6)), grey.darkened(0.15))
+		_add("detail", _turn(Vector3.ZERO, [[joint, 0.195], [joint, 0.197], [joint + 0.012, 0.197], [joint + 0.012, 0.195]], 36), DARK)
+	_add("detail", _case(Vector3(-0.05, 0.15, -0.5), Vector3(0.05, 0.42, 0.6)), grey.darkened(0.15))
 	_screws(Vector3.ZERO, [-0.57, -0.52, 0.18, 0.23, 0.68, 0.73], 0.195, 20)
+	_seam(Vector3.ZERO, -0.85, 0.1915)
+	_hatch(Vector3.ZERO, -0.45, 0.1, -50.0, 0.16, 0.195)
+	_hatch(Vector3.ZERO, 0.28, 0.62, 0.0, 0.16, 0.195)
 	_stencil(17, Vector3.ZERO, -0.45, 0.195, 0.032)
 	_save("targeting_pod", {"detail": _worn(0.5)})
 
@@ -248,7 +266,10 @@ func _pylon() -> void:
 	var grey := Color("#767d84")
 	_add("detail", _blade([[Vector3(0, 0, -0.85), Vector3(0, 0, 0.8), 0.12],
 			[Vector3(0, 0.45, -0.55), Vector3(0, 0.45, 1.0), 0.12]], Vector3.RIGHT), grey)
-	_add("detail", _block(Vector3(-0.05, -0.05, -0.45), Vector3(0.05, 0.02, 0.45)), DARK)
+	_add("detail", _case(Vector3(-0.05, -0.05, -0.45), Vector3(0.05, 0.02, 0.45)), DARK)
+	for side: float in [-1.0, 1.0]:
+		for place: Vector2 in [Vector2(-0.5, 0.06), Vector2(0.0, 0.06), Vector2(0.45, 0.06), Vector2(-0.3, 0.38), Vector2(0.15, 0.38), Vector2(0.6, 0.38)]:
+			_bolt(Vector3(side * 0.058, place.y, place.x), Vector3(side, 0, 0))
 	_save("pylon", {"detail": _worn(0.5)})
 
 
@@ -257,13 +278,17 @@ func _triple_rack() -> void:
 	var grey := Color("#868d94")
 	_add("detail", _loft([_ring(-0.85, 0.0, 0.03, -0.12, -0.2, 3.0, 16), _ring(-0.6, 0.0, 0.085, -0.05, -0.27, 3.0, 16),
 			_ring(0.7, 0.0, 0.085, -0.05, -0.27, 3.0, 16), _ring(0.9, 0.0, 0.03, -0.12, -0.2, 3.0, 16)]), grey)
-	_add("detail", _block(Vector3(-0.05, -0.08, -0.5), Vector3(0.05, 0.03, 0.6)), DARK)
+	_add("detail", _case(Vector3(-0.05, -0.08, -0.5), Vector3(0.05, 0.03, 0.6)), DARK)
 	for z: float in [-0.4, 0.45]: # arms out to the rails
-		_add("detail", _block(Vector3(-0.3, -0.2, z - 0.05), Vector3(0.3, -0.13, z + 0.05)), grey.darkened(0.2))
+		_add("detail", _case(Vector3(-0.3, -0.2, z - 0.05), Vector3(0.3, -0.13, z + 0.05)), grey.darkened(0.2))
 	for side: float in [-1.0, 1.0]:
-		_add("detail", _block(Vector3(side * 0.3 - 0.03, -0.24, -0.9), Vector3(side * 0.3 + 0.03, -0.1, 0.9)), grey)
-	_add("detail", _block(Vector3(-0.04, -0.56, -0.9), Vector3(0.04, -0.46, 0.9)), grey)
-	_add("detail", _block(Vector3(-0.035, -0.47, -0.5), Vector3(0.035, -0.26, 0.5)), grey.darkened(0.2))
+		_add("detail", _case(Vector3(side * 0.3 - 0.03, -0.24, -0.9), Vector3(side * 0.3 + 0.03, -0.1, 0.9)), grey)
+	_add("detail", _case(Vector3(-0.04, -0.56, -0.9), Vector3(0.04, -0.46, 0.9)), grey)
+	_add("detail", _case(Vector3(-0.035, -0.47, -0.5), Vector3(0.035, -0.26, 0.5)), grey.darkened(0.2))
+	for side: float in [-1.0, 1.0]:
+		for z: float in [-0.75, -0.4, 0.0, 0.45, 0.75]:
+			_bolt(Vector3(side * 0.33, -0.17, z), Vector3(side, 0, 0))
+			_bolt(Vector3(side * 0.04, -0.51, z), Vector3(side, 0, 0))
 	_save("triple_rack", {"detail": _worn(0.5)})
 
 
@@ -305,15 +330,16 @@ func _stores() -> void:
 func _bomb_body(at: Vector3, length: float, r: float) -> void:
 	_add("detail", _turn(at, [[0.0, 0.0], [0.0, r * 0.2], [length * 0.03, r * 0.26], [length * 0.13, r * 0.7], [length * 0.25, r * 0.95],
 			[length * 0.34, r], [length * 0.55, r], [length * 0.72, r * 0.84]], 20), OLIVE)
-	_add("detail", _turn(at, [[length * 0.13, r * 0.7], [length * 0.13, r * 0.72], [length * 0.155, r * 0.78], [length * 0.155, r * 0.76]], 20), Color("#b99a2e")) # live bomb
+	_add("detail", _turn(at, [[length * 0.13, r * 0.7], [length * 0.13, r * 0.72], [length * 0.155, r * 0.78], [length * 0.155, r * 0.76]], 36), Color("#b99a2e")) # live bomb
 
 
 ## An unguided bomb. braked has the longer, boxier tail that opens to slow it.
 func _slick(file: String, length: float, r: float, braked := false) -> void:
 	var at := Vector3(0, 0, length * -0.5)
 	_bomb_body(at, length, r)
+	_bomb_fittings(at, length, r)
 	_stencil(5 if r < 0.2 else 6, at, length * 0.35, r, r * 0.16, Color("#b8b49a"))
-	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.97, r * (0.6 if braked else 0.35)], [length, 0.0]], 20), OLIVE.darkened(0.1))
+	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.97, r * (0.6 if braked else 0.35)], [length, 0.0]], 36), OLIVE.darkened(0.1))
 	for i in 4:
 		_chipped_fin(i, at, [[r * 0.4, length * 0.8, length * 0.98, 0.014], [r * 1.35, length * 0.87, length * 0.98, 0.008]], OLIVE.darkened(0.15))
 		if braked: # the folded petals
@@ -326,12 +352,17 @@ func _jdam(file: String, length: float, r: float, laser := false, winged := fals
 	var at := Vector3(0, 0, length * -0.5)
 	_bomb_body(at, length, r)
 	_screws(at, [length * 0.36, length * 0.54], r, 16)
-	_stencil(5 if r < 0.2 else 6, at, length * 0.37, r, r * 0.15, Color("#b8b49a"))
-	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.98, r * 0.62], [length, 0.0]], 20), KIT)
+	if not winged:
+		_bomb_fittings(at, length, r)
+	for strap: float in [0.3, 0.53]: # what holds the strakes on
+		_add("detail", _turn(at, [[length * strap, r * 0.97], [length * strap, r + 0.004], [length * strap + 0.03, r + 0.004], [length * strap + 0.03, r * 0.97]], 36), KIT.darkened(0.3))
+	_seam(at, length * 0.9, r * 0.68)
+	_stencil(5 if r < 0.2 else 6, at, length * 0.37, r, r * 0.13, Color("#b8b49a"))
+	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.98, r * 0.62], [length, 0.0]], 36), KIT)
 	if laser:
-		_add("detail", _turn(at, [[-0.06, 0.0], [-0.04, r * 0.24], [0.0, r * 0.34], [length * 0.06, r * 0.46]], 16), Color("#1d2a2c"))
+		_add("detail", _turn(at, [[-0.06, 0.0], [-0.04, r * 0.24], [0.0, r * 0.34], [length * 0.06, r * 0.46]], 36), Color("#1d2a2c"))
 	if winged:
-		_add("detail", _block(Vector3(r * -0.55, r * 0.8, length * -0.24), Vector3(r * 0.55, r * 1.28, length * 0.24)), KIT)
+		_add("detail", _case(Vector3(r * -0.55, r * 0.8, length * -0.24), Vector3(r * 0.55, r * 1.28, length * 0.24)), KIT)
 	for i in 4:
 		_chipped_fin(i, at, [[r * 0.9, length * 0.28, length * 0.56, 0.012], [r * 1.2, length * 0.33, length * 0.56, 0.006]], KIT.darkened(0.15))
 		_chipped_fin(i, at, [[r * 0.5, length * 0.83, length * 0.98, 0.014], [r * 1.8, length * 0.88, length * 0.98, 0.008]], KIT)
@@ -341,14 +372,16 @@ func _jdam(file: String, length: float, r: float, laser := false, winged := fals
 ## A laser-guided bomb: an eye on a long neck with small fins, and big wings at the back.
 func _paveway(file: String, length: float, r: float, span: float) -> void:
 	var at := Vector3(0, 0, length * -0.5)
-	_add("detail", _turn(at, [[0.0, 0.0], [0.02, 0.035], [0.12, 0.05], [0.14, 0.085], [0.2, 0.085]], 16), Color("#1d2a2c"))
-	_add("detail", _turn(at, [[0.2, 0.06], [0.3, r * 0.6], [length * 0.25, r * 0.62], [length * 0.27, r * 0.8]], 20), KIT.darkened(0.25))
-	_add("detail", _turn(at, [[length * 0.27, r * 0.8], [length * 0.34, r], [length * 0.62, r], [length * 0.78, r * 0.85]], 20), OLIVE)
-	_add("detail", _turn(at, [[length * 0.78, r * 0.85], [length * 0.99, r * 0.72], [length, 0.0]], 20), OLIVE.darkened(0.15))
+	_add("detail", _turn(at, [[0.0, 0.0], [0.02, 0.035], [0.12, 0.05], [0.14, 0.085], [0.2, 0.085]], 36), Color("#1d2a2c"))
+	_add("detail", _turn(at, [[0.2, 0.06], [0.3, r * 0.6], [length * 0.25, r * 0.62], [length * 0.27, r * 0.8]], 36), KIT.darkened(0.25))
+	_add("detail", _turn(at, [[length * 0.27, r * 0.8], [length * 0.34, r], [length * 0.62, r], [length * 0.78, r * 0.85]], 36), OLIVE)
+	_add("detail", _turn(at, [[length * 0.78, r * 0.85], [length * 0.99, r * 0.72], [length, 0.0]], 36), OLIVE.darkened(0.15))
 	for i in 4:
 		_chipped_fin(i, at, [[r * 0.5, length * 0.15, length * 0.24, 0.012], [r * 1.5, length * 0.18, length * 0.24, 0.006]], KIT.darkened(0.2))
 		_chipped_fin(i, at, [[r * 0.6, length * 0.8, length * 0.98, 0.014], [span, length * 0.89, length * 0.98, 0.008]], OLIVE.darkened(0.2))
 	_screws(at, [length * 0.36, length * 0.6], r, 16)
+	_bomb_fittings(at, length, r)
+	_seam(at, length * 0.2, r * 0.61)
 	_stencil(5 if r < 0.2 else 6, at, length * 0.38, r, r * 0.24, Color("#b8b49a"))
 	_save(file, {"detail": _worn(0.7)})
 
@@ -356,22 +389,28 @@ func _paveway(file: String, length: float, r: float, span: float) -> void:
 ## A bomb full of bomblets: a blunt cylinder with seams where it splits.
 func _dispenser(file: String, length: float, r: float, colour: Color) -> void:
 	var at := Vector3(0, 0, length * -0.5)
-	_add("detail", _turn(at, [[0.0, 0.0], [0.02, r * 0.45], [length * 0.09, r * 0.85], [length * 0.16, r], [length * 0.76, r], [length * 0.97, r * 0.5], [length, 0.0]], 24), colour)
+	_add("detail", _turn(at, [[0.0, 0.0], [0.02, r * 0.45], [length * 0.09, r * 0.85], [length * 0.16, r], [length * 0.76, r], [length * 0.97, r * 0.5], [length, 0.0]], 36), colour)
 	for seam: float in [0.17, 0.46, 0.75]:
-		_add("detail", _turn(at, [[length * seam, r], [length * seam, r + 0.002], [length * seam + 0.02, r + 0.002], [length * seam + 0.02, r]], 24), DARK)
+		_add("detail", _turn(at, [[length * seam, r], [length * seam, r + 0.002], [length * seam + 0.02, r + 0.002], [length * seam + 0.02, r]], 36), DARK)
 	for i in 4:
 		_chipped_fin(i, at, [[r * 0.5, length * 0.78, length * 0.98, 0.014], [r * 1.5, length * 0.86, length * 0.98, 0.008]], colour.darkened(0.2))
 	_screws(at, [length * 0.2, length * 0.44, length * 0.49, length * 0.73], r, 20)
+	_lugs(at, [length * 0.37, length * 0.58], r)
+	for side in 4: # where the shell splits open
+		_strip(at, 45.0 + side * 90.0, length * 0.17, length * 0.76, r, 0.008)
+	_hatch(at, length * 0.22, length * 0.3, 0.0, 0.09, r)
 	_stencil(8 if file == "cbu87" else 9, at, length * 0.5, r, 0.028, Color("#b8b49a"))
 	_save(file, {"detail": _worn(0.7)})
 
 
 ## The fire bomb: a thin-walled tank without fins.
 func _blu27() -> void:
-	_add("detail", _turn(Vector3(0, 0, -1.88), [[0.0, 0.0], [0.05, 0.05], [0.4, 0.14], [0.95, 0.215], [1.4, 0.235], [2.4, 0.235], [3.1, 0.17], [3.6, 0.07], [3.76, 0.0]], 24), Color("#a2a8ab"))
+	_add("detail", _turn(Vector3(0, 0, -1.88), [[0.0, 0.0], [0.05, 0.05], [0.4, 0.14], [0.95, 0.215], [1.4, 0.235], [2.4, 0.235], [3.1, 0.17], [3.6, 0.07], [3.76, 0.0]], 36), Color("#a2a8ab"))
 	for seam: float in [-0.5, 0.52]:
-		_add("detail", _turn(Vector3(0, 0, seam), [[0.0, 0.235], [0.0, 0.238], [0.03, 0.238], [0.03, 0.235]], 24), Color("#7d3d31"))
+		_add("detail", _turn(Vector3(0, 0, seam), [[0.0, 0.235], [0.0, 0.238], [0.03, 0.238], [0.03, 0.235]], 36), Color("#7d3d31"))
 	_screws(Vector3.ZERO, [-0.53, -0.44, 0.49, 0.58], 0.235, 20)
+	_lugs(Vector3.ZERO, [-0.3, 0.3], 0.235)
+	_hatch(Vector3.ZERO, 0.1, 0.25, 60.0, 0.1, 0.235)
 	_stencil(10, Vector3.ZERO, -0.25, 0.235, 0.05)
 	_save("blu27", {"detail": _worn(0.5)})
 
@@ -379,11 +418,12 @@ func _blu27() -> void:
 func _gbu39() -> void:
 	const R := 0.09
 	var at := Vector3(0, 0, -0.9)
-	_add("detail", _turn(at, [[0.0, 0.0], [0.18, 0.045], [0.4, 0.08], [0.55, R], [1.6, R], [1.78, 0.06], [1.8, 0.0]], 16), KIT)
-	_add("detail", _block(Vector3(-0.07, 0.06, -0.45), Vector3(0.07, 0.12, 0.5)), KIT.darkened(0.15))
+	_add("detail", _turn(at, [[0.0, 0.0], [0.18, 0.045], [0.4, 0.08], [0.55, R], [1.6, R], [1.78, 0.06], [1.8, 0.0]], 36), KIT)
+	_add("detail", _case(Vector3(-0.07, 0.06, -0.45), Vector3(0.07, 0.12, 0.5)), KIT.darkened(0.15))
 	for i in 4:
 		_chipped_fin(i, at, [[0.05, 1.55, 1.78, 0.01], [0.17, 1.65, 1.78, 0.006]], KIT.darkened(0.2))
 	_screws(at, [0.58, 1.55], R)
+	_seam(at, 1.2, R)
 	_stencil(11, at, 0.7, R, 0.04)
 	_save("gbu39", {"detail": _worn(0.6)})
 
@@ -392,12 +432,16 @@ func _gbu39() -> void:
 func _agm119() -> void:
 	const R := 0.14
 	var at := Vector3(0, 0, -1.6)
-	_add("detail", _turn(at, [[0.0, 0.0], [0.03, 0.06], [0.1, 0.09]], 20), Color("#1c1a22"))
-	_add("detail", _turn(at, [[0.1, 0.09], [0.28, 0.125], [0.5, R], [3.05, R], [3.2, 0.11], [3.2, 0.07], [3.1, 0.0]], 20), Color("#9aa1a5"))
+	_add("detail", _turn(at, [[0.0, 0.0], [0.03, 0.06], [0.1, 0.09]], 36), Color("#1c1a22"))
+	_add("detail", _turn(at, [[0.1, 0.09], [0.28, 0.125], [0.5, R], [3.05, R], [3.2, 0.11], [3.2, 0.07], [3.1, 0.0]], 36), Color("#9aa1a5"))
 	for i in 4:
 		_chipped_fin(i, at, [[0.12, 0.72, 1.0, 0.016], [0.29, 0.88, 1.0, 0.008]], Color("#7c8388"))
 		_chipped_fin(i, at, [[0.12, 2.0, 2.95, 0.022], [0.5, 2.55, 2.95, 0.01]], Color("#7c8388"))
 	_screws(at, [0.54, 1.3, 2.0, 3.0], R, 16)
+	_seam(at, 1.05, R)
+	_lugs(at, [1.2, 1.85], R)
+	_hatch(at, 1.45, 1.75, 90.0, 0.1, R)
+	_hatch(at, 2.2, 2.5, 0.0, 0.1, R)
 	_stencil(12, at, 1.35, R, 0.05)
 	_save("agm119", {"detail": _worn(0.6)})
 
@@ -416,15 +460,17 @@ func _rocket_pod(file: String, length: float, tubes: int) -> void:
 	var pale := Color("#a9afb2")
 	for middle: Vector3 in [Vector3(0, -R, 0)] if tubes == 1 else [Vector3(0, -0.72, 0), Vector3(-0.4, -0.2, 0), Vector3(0.4, -0.2, 0)]:
 		var at := middle + Vector3(0, 0, length * -0.5)
-		_add("detail", _turn(at, [[0.0, R * 0.9], [0.05, R], [length - 0.05, R], [length, R * 0.9]], 24), pale)
+		_add("detail", _turn(at, [[0.0, R * 0.9], [0.05, R], [length - 0.05, R], [length, R * 0.9]], 36), pale)
 		for end: Array in [[0.02, 0.0], [length - 0.02, PI]]:
-			var face := _turn(Vector3.ZERO, [[0.0, 0.0], [0.0, R * 0.93]], 24)
+			var face := _turn(Vector3.ZERO, [[0.0, 0.0], [0.0, R * 0.93]], 36)
 			_add("detail", Transform3D(Basis(Vector3.UP, end[1]), at + Vector3(0, 0, end[0])) * face, pale.darkened(0.45))
 		for i in 19: # the mouths: one, six round it, twelve round those
 			var ring := 0 if i == 0 else 1 if i < 7 else 2
 			var round_it := 0.0 if ring == 0 else TAU * (i - 1) / 6.0 if ring == 1 else TAU * (i - 7) / 12.0
 			var off := Vector3(cos(round_it), sin(round_it), 0.0) * ring * 0.078
 			_add("detail", _turn(at + off, [[0.012, 0.0], [0.012, 0.032]], 10), DARK)
+		_seam(at, 0.09, R)
+		_seam(at, length - 0.09, R)
 		_screws(at, [0.12, length * 0.5, length - 0.12], R, 20)
 		_stencil(13, at, 0.2, R, 0.034)
 	_save(file, {"detail": _worn(0.5)})
@@ -437,9 +483,9 @@ func _rack(file: String, arm: float) -> void:
 	_add("detail", _loft([_ring(-half, 0.0, 0.03, -0.07, -0.13, 3.0, 16), _ring(-half + 0.25, 0.0, 0.08, 0.02, -0.17, 3.0, 16),
 			_ring(half - 0.2, 0.0, 0.08, 0.02, -0.17, 3.0, 16), _ring(half, 0.0, 0.03, -0.07, -0.13, 3.0, 16)]), grey)
 	for z: float in [-0.35, 0.35] if arm > 0.0 else [-1.5, -0.8, 0.8, 1.5]:
-		_add("detail", _block(Vector3(-0.28, -0.12, z - 0.05), Vector3(0.28, -0.05, z + 0.05)), grey.darkened(0.2))
+		_add("detail", _case(Vector3(-0.28, -0.12, z - 0.05), Vector3(0.28, -0.05, z + 0.05)), grey.darkened(0.2))
 		if arm == 0.0:
-			_add("detail", _block(Vector3(-0.035, -0.32, z - 0.05), Vector3(0.035, -0.15, z + 0.05)), grey.darkened(0.2))
+			_add("detail", _case(Vector3(-0.035, -0.32, z - 0.05), Vector3(0.035, -0.15, z + 0.05)), grey.darkened(0.2))
 	_save(file, {"detail": _worn(0.5)})
 
 
@@ -449,7 +495,7 @@ func _flare_pylon() -> void:
 	_add("detail", _blade([[Vector3(0, -0.02, 0.1), Vector3(0, -0.02, 1.9), 0.2], [Vector3(0, 0.16, 0.2), Vector3(0, 0.16, 1.75), 0.2]], Vector3.RIGHT), grey)
 	for side: float in [-1.0, 1.0]:
 		for z: float in [0.75, 1.15]:
-			_add("detail", _block(Vector3(side * 0.1 - 0.025, 0.0, z - 0.16), Vector3(side * 0.1 + 0.025, 0.14, z + 0.16)), DARK)
+			_add("detail", _case(Vector3(side * 0.1 - 0.025, 0.0, z - 0.16), Vector3(side * 0.1 + 0.025, 0.14, z + 0.16)), DARK)
 	_save("flare_pylon", {"detail": _worn(0.5)})
 
 
@@ -457,14 +503,16 @@ func _flare_pylon() -> void:
 func _centre_tank() -> void:
 	const R := 0.33
 	var grey := Color("#8d949a")
-	_add("detail", _turn(Vector3(0, -0.5, -2.35), [[0.0, 0.0], [0.05, 0.035], [0.3, 0.12], [0.7, 0.22], [1.2, 0.3], [1.7, R], [3.0, R], [3.6, 0.28], [4.2, 0.17], [4.6, 0.06], [4.7, 0.0]], 28), grey)
+	_add("detail", _turn(Vector3(0, -0.5, -2.35), [[0.0, 0.0], [0.05, 0.035], [0.3, 0.12], [0.7, 0.22], [1.2, 0.3], [1.7, R], [3.0, R], [3.6, 0.28], [4.2, 0.17], [4.6, 0.06], [4.7, 0.0]], 36), grey)
 	for z: float in [-0.65, 0.65]:
-		_add("detail", _turn(Vector3(0, -0.5, z), [[0.0, R], [0.0, R + 0.002], [0.015, R + 0.002], [0.015, R]], 28), grey.darkened(0.4))
+		_add("detail", _turn(Vector3(0, -0.5, z), [[0.0, R], [0.0, R + 0.002], [0.015, R + 0.002], [0.015, R]], 36), grey.darkened(0.4))
 	_add("detail", _blade([[Vector3(0, -0.2, -0.75), Vector3(0, -0.2, 0.95), 0.14], [Vector3(0, 0.06, -0.6), Vector3(0, 0.06, 1.05), 0.14]], Vector3.RIGHT), grey.darkened(0.1))
 	for side: float in [-1.0, 1.0]: # the little fins that keep it clear when it is dropped
 		_add("detail", _blade([[Vector3(side * 0.15, -0.5, 1.35), Vector3(side * 0.15, -0.5, 1.95), 0.02],
 				[Vector3(side * 0.55, -0.62, 1.7), Vector3(side * 0.55, -0.62, 2.0), 0.012]], Vector3.UP), grey.darkened(0.15))
 	_screws(Vector3(0, -0.5, 0), [-0.68, -0.6, 0.62, 0.7], R, 24)
+	_hatch(Vector3(0, -0.5, 0), 0.3, 0.5, 35.0, 0.16, R)
+	_hatch(Vector3(0, -0.5, 0), -0.45, -0.2, -40.0, 0.2, R)
 	_stencil(14, Vector3(0, -0.5, 0), -0.5, R, 0.05)
 	_save("centre_tank", {"detail": _worn(0.5)})
 
@@ -477,16 +525,25 @@ func _wings(file: String, root: float, up: float, out: float, chord: float) -> v
 	_save(file, {"detail": _worn(0.65)})
 
 
-# --- Ground targets, standing on the origin and facing -z ---
-
-
-## The missile that every anti-air vehicle fires. Its middle is the origin.
+## The missile of the anti-air vehicles. The origin is in the middle.
 func _sam() -> void:
-	_add("detail", _turn(Vector3.ZERO, [[-1.4, 0.0], [-1.2, 0.04], [-0.9, 0.06], [1.4, 0.06], [1.4, 0.0]], 14), Color("#c9ccc8"))
+	const R := 0.06
+	_add("detail", _turn(Vector3.ZERO, [[-1.4, 0.0], [-1.33, 0.016], [-1.2, 0.04], [-1.05, 0.053], [-0.9, R]], 36), Color("#b9bcb4")) # radome
+	_add("detail", _turn(Vector3.ZERO, [[-0.9, R], [1.34, R], [1.4, 0.055], [1.4, 0.04], [1.32, 0.0]], 36), Color("#c9ccc8"))
+	for band: Array in [[-0.45, -0.41, Color("#a39c7e")], [0.1, 0.14, Color("#6e655a")]]:
+		_add("detail", _turn(Vector3.ZERO, [[band[0], R], [band[0], R + 0.001], [band[1], R + 0.001], [band[1], R]], 36), band[2])
 	for i in 4:
-		_add("detail", _fin(i, Vector3.ZERO, [[0.05, 0.95, 1.35, 0.02], [0.26, 1.15, 1.35, 0.01]]), Color("#8d9296"))
-		_add("detail", _fin(i, Vector3.ZERO, [[0.05, -0.8, -0.6, 0.015], [0.16, -0.7, -0.6, 0.01]]), Color("#8d9296"))
-	_save("sam", {"detail": _vertex_paint(0.1, 0.5)})
+		_chipped_fin(i, Vector3.ZERO, [[0.05, 0.95, 1.35, 0.02], [0.26, 1.15, 1.35, 0.01]], Color("#8d9296"))
+		_chipped_fin(i, Vector3.ZERO, [[0.05, -0.8, -0.6, 0.015], [0.16, -0.7, -0.6, 0.01]], Color("#8d9296"))
+	for z: float in [-0.88, -0.5, 0.88]:
+		_seam(Vector3.ZERO, z, R)
+	_screws(Vector3.ZERO, [-0.52, -0.48, 0.86, 0.9], R)
+	_hatch(Vector3.ZERO, -0.36, -0.2, 0.0, 0.05, R)
+	_stencil(3, Vector3.ZERO, 0.2, R, 0.022)
+	_save("sam", {"detail": _worn(0.5)})
+
+
+# --- Ground targets, standing on the origin and facing -z ---
 
 
 ## Raised at the front by this many radians and moved there.
@@ -909,6 +966,21 @@ func _block(low: Vector3, high: Vector3) -> PackedVector3Array:
 	return _loft(rings)
 
 
+## A block whose edges are taken off, so that they catch the light.
+func _case(low: Vector3, high: Vector3, bevel := 0.005) -> PackedVector3Array:
+	var size := high - low
+	bevel = minf(bevel, minf(size.x, minf(size.y, size.z)) * 0.25)
+	var rings := []
+	for end: Array in [[low.z, bevel], [low.z + bevel, 0.0], [high.z - bevel, 0.0], [high.z, bevel]]:
+		var a: Vector3 = low + Vector3.ONE * end[1]
+		var b: Vector3 = high - Vector3.ONE * end[1]
+		var ring := PackedVector3Array()
+		for corner: Array in [[b.x, b.y - bevel], [b.x - bevel, b.y], [a.x + bevel, b.y], [a.x, b.y - bevel], [a.x, a.y + bevel], [a.x + bevel, a.y], [b.x - bevel, a.y], [b.x, a.y + bevel]]:
+			ring.append(Vector3(corner[0], corner[1], end[0]))
+		rings.append(ring)
+	return _loft(rings)
+
+
 ## Skin over rings with equal numbers of points.
 func _loft(rings: Array, capped := true, inside_out := false) -> PackedVector3Array:
 	var faces := PackedVector3Array()
@@ -1074,6 +1146,68 @@ func _chipped_fin(number: int, at: Vector3, stations: Array, colour: Color) -> v
 				chip.append([lerpf(from[0], to[0], t), front - 0.0008, front + part[1], thick + 0.0014])
 			_add("detail", _fin(number, at, chip), Color("#a9adaf"))
 			along += long + luck.randf_range(0.01, 0.12)
+
+
+## A dark joint round a body, this far behind at. As many corners as the bodies have, or it would sink in between them.
+func _seam(at: Vector3, z: float, radius: float) -> void:
+	_add("detail", _turn(at, [[z, radius - 0.001], [z, radius + 0.0006], [z + 0.004, radius + 0.0006], [z + 0.004, radius - 0.001]], 36), Color("#3c4044"))
+
+
+## A dark line along a round body, this many degrees up from its right side.
+func _strip(at: Vector3, degrees: float, from: float, to: float, radius: float, width: float) -> void:
+	var out := Vector3(cos(deg_to_rad(degrees)), sin(deg_to_rad(degrees)), 0.0)
+	var aside := Vector3.BACK.cross(out) * width * 0.5
+	var near := at + out * (radius + 0.0008)
+	var faces := PackedVector3Array()
+	for corner: Array in [[-1, from], [1, from], [1, to], [-1, from], [1, to], [-1, to]]:
+		faces.append(near + aside * corner[0] + Vector3(0, 0, corner[1]))
+	_add("detail", faces if (faces[1] - faces[0]).cross(faces[2] - faces[0]).dot(out) > 0.0 else _flipped(faces), Color("#3c4044"))
+
+
+## An access panel on both sides of a round body: its joint and a screw in each corner. degrees up from the side, width round the body in metres.
+func _hatch(at: Vector3, from: float, to: float, degrees: float, width: float, radius: float) -> void:
+	for side: float in [0.0, 1.0] if absf(degrees) != 90.0 else [0.0]:
+		var half := rad_to_deg(width * 0.5 / radius)
+		var middle := 180.0 - degrees if side > 0.0 else degrees
+		for edge: float in [-half, half]:
+			_strip(at, middle + edge, from, to, radius, 0.004)
+			for z: float in [from + 0.014, to - 0.014]:
+				var angle := deg_to_rad(middle + edge * (1.0 - 0.014 / (width * 0.5)))
+				var out := Vector3(cos(angle), sin(angle), 0.0)
+				_bolt(at + out * (radius + 0.0005) + Vector3(0, 0, z), out, 0.0035)
+		for z: float in [from, to]:
+			var steps := 4
+			for k in steps: # short pieces, to follow the curve
+				_strip(at, middle + half * (2.0 * (k + 0.5) / steps - 1.0), z - 0.002, z + 0.002, radius, width / steps)
+
+
+## A round bolt head, a little proud of the surface.
+func _bolt(at: Vector3, out: Vector3, radius := 0.008) -> void:
+	var aside := out.cross(Vector3.BACK).normalized()
+	var faces := PackedVector3Array()
+	for k in 8:
+		var a := aside.rotated(out, TAU * k / 8.0) * radius
+		var b := aside.rotated(out, TAU * (k + 1) / 8.0) * radius
+		var up := out * radius * 0.35
+		faces.append_array([at + up, at + a * 0.75 + up, at + b * 0.75 + up, at + a * 0.75 + up, at + a, at + b, at + a * 0.75 + up, at + b, at + b * 0.75 + up])
+	_add("detail", faces if (faces[1] - faces[0]).cross(faces[2] - faces[0]).dot(out) > 0.0 else _flipped(faces), Color("#5a6066"))
+
+
+## The lugs on top that a pylon holds a weapon by.
+func _lugs(at: Vector3, places: Array, radius: float) -> void:
+	for z: float in places:
+		_add("detail", _case(at + Vector3(-0.016, radius - 0.004, z - 0.028), at + Vector3(0.016, radius + 0.004, z + 0.028), 0.003), Color("#4b5056"))
+		for end: float in [-0.018, 0.018]:
+			_add("detail", _case(at + Vector3(-0.006, radius, z + end - 0.006), at + Vector3(0.006, radius + 0.024, z + end + 0.006), 0.002), Color("#4b5056"))
+		_add("detail", _case(at + Vector3(-0.006, radius + 0.018, z - 0.024), at + Vector3(0.006, radius + 0.03, z + 0.024), 0.003), Color("#4b5056"))
+
+
+## Of a general-purpose bomb: its lugs, the plug in its nose and the joint before its tail.
+func _bomb_fittings(at: Vector3, length: float, r: float) -> void:
+	var apart := 0.178 if r < 0.2 else 0.381 # 14 inches, or 30 on the heavy ones
+	_lugs(at, [length * 0.45 - apart, length * 0.45 + apart], r)
+	_add("detail", _turn(at, [[-0.002, 0.0], [-0.002, r * 0.13], [0.004, r * 0.15], [0.004, r * 0.2]], 20), Color("#5a6066"))
+	_seam(at, length * 0.72, r * 0.84)
 
 
 ## Writes one of the STENCILS along both sides of a round body: its front end this far behind at, and this high.

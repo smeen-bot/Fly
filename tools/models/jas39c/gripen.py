@@ -9,10 +9,10 @@ import math
 import numpy as np
 
 import mesh
+from gripen_layout import KINK, MIDDLE_S, ROOT, SPLIT, STRAKE, TIP, TOOTH, droop_line, hinge_line, leading_edge, trailing_edge
 from exterior import blade, box, bump, curve, oval, panel, resample, rings_to_part, rod, stations
 from mesh import Part
 
-MIDDLE_S = 8.2  # the aircraft's middle, 0.85 m ahead of the main wheels
 GAP = .012  # between a moving surface and what it hangs on
 
 
@@ -228,28 +228,6 @@ def intakes():
 
 # --- Wings, canards and fin ---
 
-ROOT, STRAKE, KINK, TOOTH, TIP = .86, 1.13, 1.18, 2.93, 4.02
-
-
-def leading_edge(x, outer=False):
-    if x < STRAKE:
-        return 6.12 + (x - ROOT) * (6.66 - 6.12) / (STRAKE - ROOT)
-    return 8.73 + (x - 2.95) * 1.40 if outer else 6.66 + (x - STRAKE) * 1.296
-
-
-def trailing_edge(x):
-    return 11.50 - (x - KINK) * .059 if x > KINK else 11.50 + (KINK - x) * .76
-
-
-def hinge_line(x):
-    return 10.66 + .083 * x
-
-
-def droop_line(x, outer=False):
-    """Where the leading-edge flap ends."""
-    return leading_edge(x, outer) + float(np.interp(x, *(([TOOTH, TIP], [.62, .36]) if outer else ([1.3, TOOTH], [.30, .36]))))
-
-
 def wing_y(s):
     """The wing's chord plane: flat across the span, its front a little higher than its back."""
     return .14 - .045 * (s - 6.5)
@@ -269,9 +247,6 @@ def wing_part(xs, start, end, nose=False, outer=False):
 
 def on_wing(*points):
     return [(x, wing_y(s), s) for x, s in points]
-
-
-SPLIT = 2.54  # between the two elevons
 
 
 def wings():
@@ -326,13 +301,14 @@ def wings():
 
 
 def teardrop(x, start, end, foot, half, high, steps=18):
-    """A long drop-shaped bulge that stands on a surface whose height along it is foot(s)."""
+    """A long drop-shaped bulge that stands on the wing, whose surface along it is at the height foot(s)."""
     rows, places = [], np.linspace(start, end, steps)
     for s in places:
         t = (s - start) / (end - start)
         size = max((math.sin(math.pi * min(t / .55, 1) / 2) ** .8) * (1 - max(t - .55, 0) / .45) ** .9, .01)
         a = np.linspace(0, math.pi, 11)
-        rows.append(np.stack([x + half * size * np.cos(a), foot(s) - math.copysign(.03, high) + (high * size + math.copysign(.03, high)) * np.sin(a)], 1))
+        sunk = math.copysign(min(.03, abs(foot(s) - wing_y(s))), high)  # not out through the other side
+        rows.append(np.stack([x + half * size * np.cos(a), foot(s) - sunk + (high * size + sunk) * np.sin(a)], 1))
     return rings_to_part(rows, places)
 
 

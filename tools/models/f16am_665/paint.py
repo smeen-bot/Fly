@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 
 from layout import METAL_AT, REGIONS, SHEETS
 
+NAME = "f16am_665"  # another jet sets its own, and its own look, panels, grime and mark
 FINER = 2        # the sheets are painted at this many times the size they are laid out at
 BAND, MARGIN = 512, 12  # rows painted at once, and the rows beyond them that soft edges and relief need
 WORKERS = 4
@@ -435,50 +436,43 @@ def smooth(x, low, high):
     return t * t * (3 - 2 * t)
 
 
-def finish(skin, sheet, baked):
-    """From panel work to colour, roughness, metal, sky and height for each texel. baked: bake.py's sky and edges, 0 to 1."""
-    p, n = skin.p, len(skin.p)
-    sky, edge = baked
-    if sheet == "body":  # the air brakes' inner faces share the outer ones' place, and would make them as dark
-        sky = np.where((p[:, 2] > 5.55) & (np.abs(p[:, 0]) > .5), np.maximum(sky, .85), sky)
-    broad, middle, patchy, fine = noise(p, (1.1, 1.1, 1.6)), noise(p, (.22, .22, .35)), noise(p, (.06, .06, .08)), noise(p, (.02, .02, .03))
-    grain = noise(p, .0045)
-    bent = p + np.stack([noise(p + k, .05) + .5 * noise(p + k, .017) for k in (3, 7, 11)], 1) * .09  # for blots without straight sides
-    streaks = noise(p, (.035, .035, .9)) * .65 + noise(p, (.011, .011, .5)) * .35  # dragged back by the air
-    hair = noise(p, (.0045, .0045, .30)) * noise(p, (.09, .09, .25))               # fine scratches, in places
-    runs = noise(p, (.03, .7, .03)) * np.abs(skin.n[:, 0])                         # rain, down the sides
-    colour = np.tile(GREY, (n, 1))
-    radome = (p[:, 2] < -5.515) if sheet == "body" else np.zeros(n, bool)
+def panels(skin, sheet):
+    if sheet == "body":
+        body_panels(skin)
+        wing_panels(skin)
+    else:
+        tail_panels(skin)
+
+
+def look(skin, sheet):
+    """The paint's own colour, where the radome is, and a number for each panel between the joints."""
+    p = skin.p
+    colour = np.tile(GREY, (len(p), 1))
+    radome = (p[:, 2] < -5.515) if sheet == "body" else np.zeros(len(p), bool)
     colour[radome] = RADOME
-    # Each panel is a little lighter or darker than its neighbours: whole cells between the joints.
     cells = (np.digitize(p[:, 2], [-5.5, -4.62, -3.62, -2.98, -1.98, -1.42, -.62, .32, 1.18, 2.12, 2.98, 3.92, 4.86, 5.62]) * 7
              + np.digitize(p[:, 1], [-.8, -.56, -.2, .13, .31, .47, 1.78, 2.42, 2.9]) * 131 + np.digitize(np.abs(p[:, 0]), [.33, .62, 1.02, 1.95, 2.75, 3.56]) * 31 + (p[:, 0] > 0) * 977)
-    tones = rng.normal(0, 2.6, 4096)
-    # Paint touched up by hand, a shade off and duller than what it covers.
-    touched = smooth(noise(bent, .19) * .6 + noise(bent, .07) * .4, .60, .67) * smooth(broad, .35, .6)
-    shade = tones[cells % 4096] + skin.tone * 1.5 + (broad - .5) * 12 + (middle - .5) * 9 + (patchy - .5) * 7 + (fine - .5) * 4 + (streaks - .5) * 16 + touched * 7
-    shade[radome] *= .5
-    # Grime: in the joints, where little rain and air reach, and what runs and is blown back from it.
-    dirt = skin.dirt * (.08 + .5 * middle * streaks + .25 * streaks) + skin.leak * (.2 + .5 * streaks) + (1 - sky) * .22 * (.5 + patchy) + smooth(runs, .55, .9) * .10
-    # Soot and heat towards the engine, grime on the belly, footmarks at the wing roots.
-    if sheet == "body":
-        rear = np.clip((p[:, 2] - 4.2) / 2.2, 0, 1)
-        belly = np.clip((-p[:, 1] - .45) / .5, 0, 1) * (p[:, 2] > -3.6) * np.clip(-skin.n[:, 1] + .3, 0, 1)
-        gun = np.clip(1 - np.abs(p[:, 1] - .17) / .16, 0, 1) * np.clip(1 - (p[:, 2] + 3.3) / 2.2, 0, 1) * (p[:, 2] < -1.1) * (p[:, 2] > -3.5) * (p[:, 0] < 0)
-        walk = (np.abs(p[:, 0]) < 1.7) * (p[:, 1] > -.02) * np.clip(1 - np.abs(p[:, 2] - .6) / 1.8, 0, 1)
-        dirt += rear * (.06 + .28 * streaks ** 2) + belly * (.05 + .55 * streaks * middle) + gun * (.10 + .25 * streaks) + walk * smooth(patchy * .6 + middle * .4, .5, .75) * .16
-        x = np.abs(p[:, 0])
-        flap = (x > 1.0) & (x < 3.55) & (np.abs(p[:, 1]) < .3)
-        hinge = p[:, 2] - (2.95 - np.interp(x, [1.07, 3.54], [.80, .41]))
-        dirt += flap * np.clip(hinge * 60, 0, 1) * np.exp(-np.maximum(hinge, 0) / .22) * .35 * streaks
-    dirt = np.clip(dirt, 0, .85)
-    colour += shade[:, None] * np.array([1, 1, .96], np.float32)
-    rough = .47 + (broad - .5) * .12 + (middle - .5) * .16 + (patchy - .5) * .10 + (streaks - .5) * .12 + touched * .07 + (grain - .5) * .05
-    rough[radome] += .05
-    metal = np.zeros(n, np.float32)
-    # Joints, rivets, the skin's slight waves between its frames, and the grain of sprayed paint.
-    height = -skin.groove * 1.6 - skin.rivet * .8 + (middle - .5) * 1.4 + (patchy - .5) * .30 + (fine - .5) * .12 + (grain - .5) * .16
-    # Markings go over the paint and under the dirt. They are worn like the rest.
+    return colour, radome, cells
+
+
+def grime(skin, sheet, streaks, middle, patchy):
+    """Soot and heat towards the engine, grime on the belly, footmarks at the wing roots."""
+    if sheet != "body":
+        return 0
+    p = skin.p
+    rear = np.clip((p[:, 2] - 4.2) / 2.2, 0, 1)
+    belly = np.clip((-p[:, 1] - .45) / .5, 0, 1) * (p[:, 2] > -3.6) * np.clip(-skin.n[:, 1] + .3, 0, 1)
+    gun = np.clip(1 - np.abs(p[:, 1] - .17) / .16, 0, 1) * np.clip(1 - (p[:, 2] + 3.3) / 2.2, 0, 1) * (p[:, 2] < -1.1) * (p[:, 2] > -3.5) * (p[:, 0] < 0)
+    walk = (np.abs(p[:, 0]) < 1.7) * (p[:, 1] > -.02) * np.clip(1 - np.abs(p[:, 2] - .6) / 1.8, 0, 1)
+    dirt = rear * (.06 + .28 * streaks ** 2) + belly * (.05 + .55 * streaks * middle) + gun * (.10 + .25 * streaks) + walk * smooth(patchy * .6 + middle * .4, .5, .75) * .16
+    x = np.abs(p[:, 0])
+    flap = (x > 1.0) & (x < 3.55) & (np.abs(p[:, 1]) < .3)
+    hinge = p[:, 2] - (2.95 - np.interp(x, [1.07, 3.54], [.80, .41]))
+    return dirt + flap * np.clip(hinge * 60, 0, 1) * np.exp(-np.maximum(hinge, 0) / .22) * .35 * streaks
+
+
+def mark(skin, sheet, colour, rough, middle, streaks):
+    p = skin.p
     for where, facing, decal, flip in MARKS:
         if where != sheet:
             continue
@@ -496,6 +490,39 @@ def finish(skin, sheet, baked):
                 a, b = p[:, 0] - x0 * side, p[:, 2] - (2.95 - 4.97 + .8391 * x0 + .22)
                 i = np.nonzero((np.hypot(a, b) < .2) & (skin.n[:, 1] > .5))[0]
                 stamp(colour, rough, i, NO_STEP, -(a[i] * c + b[i] * d), b[i] * c - a[i] * d, skin.scale, middle, streaks)
+
+
+def finish(skin, sheet, baked):
+    """From panel work to colour, roughness, metal, sky and height for each texel. baked: bake.py's sky and edges, 0 to 1."""
+    p, n = skin.p, len(skin.p)
+    sky, edge = baked
+    if sheet == "body":  # the air brakes' inner faces share the outer ones' place, and would make them as dark
+        sky = np.where((p[:, 2] > 5.55) & (np.abs(p[:, 0]) > .5), np.maximum(sky, .85), sky)
+    broad, middle, patchy, fine = noise(p, (1.1, 1.1, 1.6)), noise(p, (.22, .22, .35)), noise(p, (.06, .06, .08)), noise(p, (.02, .02, .03))
+    grain = noise(p, .0045)
+    bent = p + np.stack([noise(p + k, .05) + .5 * noise(p + k, .017) for k in (3, 7, 11)], 1) * .09  # for blots without straight sides
+    streaks = noise(p, (.035, .035, .9)) * .65 + noise(p, (.011, .011, .5)) * .35  # dragged back by the air
+    hair = noise(p, (.0045, .0045, .30)) * noise(p, (.09, .09, .25))               # fine scratches, in places
+    runs = noise(p, (.03, .7, .03)) * np.abs(skin.n[:, 0])                         # rain, down the sides
+    colour, radome, cells = look(skin, sheet)
+    # Each panel is a little lighter or darker than its neighbours: whole cells between the joints.
+    tones = rng.normal(0, 2.6, 4096)
+    # Paint touched up by hand, a shade off and duller than what it covers.
+    touched = smooth(noise(bent, .19) * .6 + noise(bent, .07) * .4, .60, .67) * smooth(broad, .35, .6)
+    shade = tones[cells % 4096] + skin.tone * 1.5 + (broad - .5) * 12 + (middle - .5) * 9 + (patchy - .5) * 7 + (fine - .5) * 4 + (streaks - .5) * 16 + touched * 7
+    shade[radome] *= .5
+    # Grime: in the joints, where little rain and air reach, and what runs and is blown back from it.
+    dirt = skin.dirt * (.08 + .5 * middle * streaks + .25 * streaks) + skin.leak * (.2 + .5 * streaks) + (1 - sky) * .22 * (.5 + patchy) + smooth(runs, .55, .9) * .10
+    dirt += grime(skin, sheet, streaks, middle, patchy)
+    dirt = np.clip(dirt, 0, .85)
+    colour += shade[:, None] * np.array([1, 1, .96], np.float32)
+    rough = .47 + (broad - .5) * .12 + (middle - .5) * .16 + (patchy - .5) * .10 + (streaks - .5) * .12 + touched * .07 + (grain - .5) * .05
+    rough[radome] += .05
+    metal = np.zeros(n, np.float32)
+    # Joints, rivets, the skin's slight waves between its frames, and the grain of sprayed paint.
+    height = -skin.groove * 1.6 - skin.rivet * .8 + (middle - .5) * 1.4 + (patchy - .5) * .30 + (fine - .5) * .12 + (grain - .5) * .16
+    # Markings go over the paint and under the dirt. They are worn like the rest.
+    mark(skin, sheet, colour, rough, middle, streaks)
     scratch = smooth(hair, .50, .58)
     colour += (scratch * 9)[:, None]
     rough -= scratch * .10
@@ -578,11 +605,7 @@ def paint(job):
     size = SHEETS[sheet][0] * FINER
     first, last = max(0, start - MARGIN), min(size, start + BAND + MARGIN)
     skin = Skin(sheet, np.load(source)[sheet], first, last)
-    if sheet == "body":
-        body_panels(skin)
-        wing_panels(skin)
-    else:
-        tail_panels(skin)
+    panels(skin, sheet)
     with Image.open(Path(source).with_name(f"baked_{sheet}.png")) as picture:
         baked = np.asarray(picture.convert("RGB").resize((size, last - first), Image.BILINEAR, (0, first / FINER, size / FINER, last / FINER)), np.float32)
     baked = (baked[skin.ys - first, skin.xs, :2] / 255).T
@@ -653,16 +676,16 @@ def tiles(out, size=1024):
 
 def main():
     source, out = sys.argv[1:3]
-    tiles(out)
     with ProcessPoolExecutor(WORKERS) as pool:
         for sheet, (size, _) in SHEETS.items():
             bands = list(pool.map(paint, [(source, sheet, start) for start in range(0, size * FINER, BAND)]))
             for name, parts in zip(("color", "orm", "normal"), zip(*bands)):
-                Image.fromarray(np.concatenate(parts)).save(f"{out}/f16am_665_{sheet}_{name}.png")
+                Image.fromarray(np.concatenate(parts)).save(f"{out}/{NAME}_{sheet}_{name}.png")
             print("painted", sheet)
 
 
 MARKS = markings()
 NO_STEP = Decal(-.18, .18, -.03, .03).text("NO STEP", -.165, -.02, .04, (78, 82, 86), stroke=.17)
 if __name__ == "__main__":
+    tiles(sys.argv[2])
     main()

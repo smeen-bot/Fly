@@ -25,6 +25,10 @@ REGIONS = {
     "fairing_left": ("tail", 8, 1608, "z", "-y", 1.98, -1.25), "fairing_right": ("tail", 8, 1828, "z", "-y", 1.98, -1.25)}
 SMALL_TILE = .7                                   # metres that one repeat of the small parts' paint covers
 LOOKS = (*SHEETS, "small")
+ROOT = 1.01                                       # metres from the middle; what is nearer on a wing's piece is inside the body
+SHARED = ("rail", "ventral")                      # one place for both sides of the jet
+ENGINE = {0: (5.88, 6.32), 1: (6.25, 7.10), 3: (5.2, 7.1)}  # where each strip of bare metal starts and ends along the engine
+PETALS, ENGINE_Y = 15, .02
 METAL_AT = (1300, 40, 640, 340)                   # tail sheet: left, top, width, height of each of four strips
 
 
@@ -33,7 +37,8 @@ def value(p, axis):
     return sign * p[..., "xyz".index(axis[-1])]
 
 
-def region_of(name, normal, centre):
+def region_of(name, normal, corners):
+    centre = corners.mean(0)
     side = "right" if centre[0] > 0 else "left"
     base = name.removesuffix("Right").removesuffix("Left")
     if base == "IntakeDiverter":
@@ -64,6 +69,8 @@ def region_of(name, normal, centre):
 def lay_out(objects, out):
     """Gives each painted or bare metal object its UVs and material, and writes all triangles for paint.py."""
     import bpy
+
+    from mesh import NAME
     found = {sheet: [] for sheet in SHEETS}
     off = {}  # parts that run off their sheet
     for thing in objects:
@@ -84,7 +91,7 @@ def lay_out(objects, out):
             if metal is not None:
                 sheet, at = "tail", metal_uv(thing.name, metal, corners)
             else:
-                region = region_of(thing.name, (n.x, n.z, -n.y), corners.mean(0))
+                region = region_of(thing.name, (n.x, n.z, -n.y), corners)
                 if region is None:
                     sheet = "small"
                     flat = [k for k in range(3) if k != int(np.argmax(np.abs((n.x, n.z, n.y))))]
@@ -92,12 +99,11 @@ def lay_out(objects, out):
                 else:
                     sheet, left, top, right, down, a, b = REGIONS[region]
                     scale = SHEETS[sheet][1]
-                    # The rails and ventral fins share one place for both sides of the jet.
-                    c = corners * [np.sign(corners[0, 0]), 1, 1] if region.startswith(("rail", "ventral")) else corners
+                    c = corners * [np.sign(corners[0, 0]), 1, 1] if region.startswith(SHARED) else corners
                     if region.startswith("fairing"):  # below this it is inside the body
                         c = np.maximum(c, [-9, .64, -9])
                     if region.startswith("wing"):     # nearer than this too
-                        c = np.where(np.abs(c) < [1.01, 0, 0], np.sign(c) * 1.01, c)
+                        c = np.where(np.abs(c) < [ROOT, 0, 0], np.sign(c) * ROOT, c)
                     at = np.stack([left + (value(c, right) - a) * scale, top + (value(c, down) - b) * scale], 1)
             size = SHEETS[sheet][0] if sheet in SHEETS else 1
             if sheet in SHEETS and (at.min() <= 0 or at.max() >= size):
@@ -115,7 +121,7 @@ def lay_out(objects, out):
         places = [used.index(LOOKS[face.material_index]) for face in mesh.polygons]
         mesh.materials.clear()
         for look in used:
-            mesh.materials.append(bpy.data.materials["f16am_665_" + look])
+            mesh.materials.append(bpy.data.materials[f"{NAME}_{look}"])
         mesh.polygons.foreach_set("material_index", places)
     assert not off, [(k, np.concatenate(v).min(0), np.concatenate(v).max(0)) for k, v in off.items()]
     np.savez(out, **{sheet: np.array(found[sheet], np.float32) for sheet in found})
@@ -124,16 +130,11 @@ def lay_out(objects, out):
 def metal_uv(name, strip, corners):
     """Bare metal: along the part runs right, round it runs down, once for every petal."""
     left, top, width, height = METAL_AT
-    angle = np.arctan2(corners[:, 0], corners[:, 1] - .02)
-    if strip == 0:
-        a, b = 5.88, 6.32
-    elif strip == 1:
-        a, b = 6.25, 7.10
-    else:
-        a, b = (5.2, 7.1) if strip == 3 else (corners[:, 2].min() - 1, corners[:, 2].max() + 1)
+    angle = np.arctan2(corners[:, 0], corners[:, 1] - ENGINE_Y)
+    a, b = ENGINE.get(strip) or (corners[:, 2].min() - 1, corners[:, 2].max() + 1)
     along = np.clip((corners[:, 2] - a) / (b - a), 0, 1)
     if strip == 1:
-        step = 2 * math.pi / 15
+        step = 2 * math.pi / PETALS
         middle = round(math.atan2(np.sin(angle).mean(), np.cos(angle).mean()) / step) * step
         round_it = ((angle - middle + math.pi) % (2 * math.pi) - math.pi) / step + .5
     else:

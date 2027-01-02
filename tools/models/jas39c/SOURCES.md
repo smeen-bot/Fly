@@ -4,6 +4,7 @@ This records what was used. It is not a legal opinion.
 
 ## Made for this project
 - All geometry: `gripen.py`, with the mesh tools of `../f16am_665` (`mesh.py`, `exterior.py`). No mesh, texture or drawing by anyone else is loaded.
+- All paint: `gripen_paint.py`, with the brushes of `../f16am_665/paint.py`. The lettering, crowns and crest are drawn as our own lines and shapes; nothing is traced or cut from a photo.
 
 ## Measured on
 Photos of the real jet from Wikimedia Commons, kept git-ignored in `design/examples/jas39c/`. They are for measuring and comparing only, and no photo is used as a texture.
@@ -19,3 +20,5 @@ Scale: Saab's published length 14.1 m (14.9 with the probe) and span 8.4 m.
 ## Estimates
 - Cross-sections of the body between the silhouettes, thickness of the wing, canards and fin, the depth of the leading-edge flaps, the air brakes' exact outline, and everything inside the intakes.
 - Nose wheel 3.85 m and main wheels 9.05 m behind the radome's tip: from the nose photo and a landing photo, good to about 0.2 m.
+- Paint: the two greys and their borders, the roundels, 268, 39268, DANGER, EMERGENCY OPENING, the light strips and the belly's openings are placed by the photos, good to about 0.1 m. The crest on the fin is much simplified.
+- The small print under EMERGENCY OPENING and the marking on the wing's root are too small to read in the photos: ours is a guess (NO STEP). Many panel lines and hatches, and all rivets and wear, are our own in the style of the type.

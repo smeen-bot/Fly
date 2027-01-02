@@ -9,7 +9,8 @@ from mathutils import Matrix, Vector
 COLLECTIONS = ("Fuselage", "Wings", "Tail", "Control Surfaces", "Cockpit", "Landing Gear", "Engine", "External Stores", "Materials",
                "Collision and Export Helpers")
 SHADE = .70  # darkens the paint, which looked almost white in the game's sun over snow
-TEXTURES = Path(__file__).resolve().parents[3] / "assets/models/f16am_665"
+NAME = "f16am_665"  # the jet's, in its materials and textures. Another jet sets its own, and its own TEXTURES
+SHARED = TEXTURES = Path(__file__).resolve().parents[3] / "assets/models/f16am_665"
 # Colour, metallic, roughness, how much light passes: what the painted sheets do not cover.
 MATERIALS = {
     "paint": ((.33, .35, .37), .0, .5, 0), "seal": ((.03, .03, .035), 0, .6, 0), "dark": ((.02, .02, .022), 0, .9, 0),
@@ -73,10 +74,10 @@ def start():
             shader.inputs["Emission Strength"].default_value = 3
         material.use_fake_user = True
     for sheet in ("body", "tail"):
-        painted(sheet, "f16am_665_" + sheet)
+        painted(sheet, f"{NAME}_{sheet}")
     painted("cockpit", "cockpit_faces")
     painted("cockpit_digits", "cockpit_digits", ("",))
-    worn("f16am_665_small", tuple(c * SHADE for c in MATERIALS["paint"][0]), 1, .62, "worn")
+    worn(NAME + "_small", tuple(c * SHADE for c in MATERIALS["paint"][0]), 1, .62, "worn")
     for name in WORN_PAINT + WORN_METAL:
         colour, metal, rough, _ = MATERIALS[name]
         worn(name, colour, 1 if name in WORN_PAINT else metal, min(rough * 1.3, 1), "worn" if name in WORN_PAINT else "bare")
@@ -90,6 +91,12 @@ def start():
             painted(relief, "cockpit_" + name, ("normal",))
 
 
+def picture_file(look):
+    """A jet's own picture, or the F-16AM's if it has none: the looks that repeat are the same for all."""
+    own = TEXTURES / f"{NAME}_{look}.png"
+    return own if own.exists() else SHARED / f"f16am_665_{look}.png"
+
+
 def painted(sheet, name, kinds=("color", "orm", "normal")):
     """A material, new or not, that wears the pictures painted for a sheet. The kind "" is a colour in a file without a kind in its name."""
     material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
@@ -98,7 +105,7 @@ def painted(sheet, name, kinds=("color", "orm", "normal")):
     shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
 
     def picture(kind):
-        path = TEXTURES / ("_".join(filter(None, ("f16am_665", sheet, kind))) + ".png")
+        path = picture_file("_".join(filter(None, (sheet, kind))))
         node = nodes.new("ShaderNodeTexImage")
         node.image = bpy.data.images.load(str(path), check_existing=True) if path.exists() else bpy.data.images.new(path.stem, 8, 8)
         if kind not in ("color", ""):
@@ -106,7 +113,7 @@ def painted(sheet, name, kinds=("color", "orm", "normal")):
         return node.outputs[0]
     if "normal" not in kinds or len(kinds) > 1:
         colour = picture(kinds[0])
-        if name.startswith("f16am_665"):
+        if name.startswith(NAME):
             shade = nodes.new("ShaderNodeMix")
             shade.data_type, shade.blend_type = "RGBA", "MULTIPLY"
             shade.inputs[0].default_value, shade.inputs[7].default_value = 1, (SHADE, SHADE, SHADE, 1)
@@ -118,7 +125,7 @@ def painted(sheet, name, kinds=("color", "orm", "normal")):
         links.new(picture("orm"), split.inputs[0])
         links.new(split.outputs[1], shader.inputs["Roughness"])
         links.new(split.outputs[2], shader.inputs["Metallic"])
-        if name.startswith("f16am_665"):
+        if name.startswith(NAME):
             sky(material, split)
     if "normal" in kinds:
         bend = nodes.new("ShaderNodeNormalMap")
@@ -136,7 +143,7 @@ def worn(name, colour, metal, rough, look, orm=None, relief="worn_normal"):
 
     def picture(kind):
         node = nodes.new("ShaderNodeTexImage")
-        path = TEXTURES / f"f16am_665_{kind}.png"
+        path = picture_file(kind)
         node.image = bpy.data.images.load(str(path), check_existing=True) if path.exists() else bpy.data.images.new(path.stem, 8, 8)
         if not kind.endswith("color"):
             node.image.colorspace_settings.name = "Non-Color"

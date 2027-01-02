@@ -1,6 +1,6 @@
 """Bakes how much sky each place on the jet sees (red) and how sharp an edge it lies on (green), for paint.py to put dirt and wear in.
   blender --background tools/models/f16am_665/f16am_665.blend --python-exit-code 1 --python tools/models/f16am_665/bake.py
-Writes baked_body.png and baked_tail.png beside this file; the .blend stays as it is."""
+Any jet laid out by layout.py will do. Writes baked_body.png and baked_tail.png beside the .blend, which stays as it is."""
 import sys
 from pathlib import Path
 
@@ -26,7 +26,7 @@ scene.cycles.samples = 12
 scene.frame_set(0)
 pictures = {}
 for material in bpy.data.materials:
-    sheet = material.name.removeprefix("f16am_665_")
+    sheet = material.name.rsplit("_", 1)[-1]
     if not material.use_nodes:
         continue
     nodes, links = material.node_tree.nodes, material.node_tree.links
@@ -59,14 +59,14 @@ painted = []
 for thing in scene.objects:
     if thing.type != "MESH":
         continue
-    thing.hide_render = bool(thing.get("optional") or thing.get("inside")) or "Canopy" in thing.name
-    mine = not thing.hide_render and any(m and m.name.removeprefix("f16am_665_") in SHEETS for m in thing.data.materials)
+    thing.hide_render = bool(thing.get("optional") or thing.get("inside")) or "Canopy" in thing.name or "Windscreen" in thing.name
+    mine = not thing.hide_render and any(m and m.name.rsplit("_", 1)[-1] in SHEETS for m in thing.data.materials)
     thing.select_set(mine)
     if mine:
         painted.append(thing)
 bpy.context.view_layer.objects.active = painted[0]
 bpy.ops.object.bake(type="EMIT", margin=6, use_clear=False)
 for sheet, picture in pictures.items():
-    picture.filepath_raw, picture.file_format = str(HERE / f"baked_{sheet}.png"), "PNG"
+    picture.filepath_raw, picture.file_format = str(Path(bpy.data.filepath).parent / f"baked_{sheet}.png"), "PNG"
     picture.save()
 print("BAKED", len(painted), "objects")

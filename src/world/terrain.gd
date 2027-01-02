@@ -17,6 +17,11 @@ const SEA_FLOOR := -60.0
 const REGION := 1024
 const DRAWN := REGION * 4
 const TEXTURE_SIZE := 512
+const TEXTURES := "res://assets/textures/ground/%s.png"
+## The alpha of the ground's colour where GroundCover leaves out what is big. Elsewhere it is 0.5, and less in lakes.
+const CLEARED := 0.75
+## The same where not even grass grows: on main roads.
+const ROAD := 1.0
 const SHORE := Color("#8a8d92")
 const LAND := "res://assets/maps/stavanger.res"
 ## Makes the trees come out the same every time.
@@ -37,6 +42,7 @@ func _ready() -> void:
 	_add_trees()
 	_add_city()
 	_add_roads()
+	_add_ground_cover()
 
 
 ## Reads the heights, and levels the ground around the runways. Only needed directly when there is no tree, as in tests.
@@ -156,17 +162,53 @@ func detail_around(node: Node3D) -> void:
 	$Ground.clipmap_target = node
 
 
-## Grass, with bare rock where it is steep. Both textures are pale, as the land has colours of its own.
 func _add_ground() -> void:
 	var heights := Image.create_from_data(FINE_WIDTH, FINE_WIDTH, false, Image.FORMAT_RF, _fine.to_byte_array())
+	var ground: Image = _land.ground.duplicate()
+	_clear_buildings(ground, _land.buildings, Vector2.ONE * (HALF_SIZE + FINER / 2 * SPACING), SPACING)
+	var near: Array[Rect2] = [Rect2(CoastRoad.ROUTE[0], Vector2.ZERO)]
+	for corner in CoastRoad.ROUTE:
+		near[0] = near[0].expand(corner)
+	near[0] = near[0].grow(CoastRoad.LINE_CLEAR)
+	for strip in Airbase.strips():
+		near.append(Rect2(strip.middle.x, strip.middle.z, 0.0, 0.0).grow(strip.levelled.size.length() * 0.6))
+	for around in near:
+		for row in range(int((around.position.y + HALF_SIZE) / SPACING), int((around.end.y + HALF_SIZE) / SPACING)):
+			for column in range(maxi(int((around.position.x + HALF_SIZE) / SPACING), 0), int((around.end.x + HALF_SIZE) / SPACING)):
+				if Forest.is_open((column - FINER / 2) * SPACING - HALF_SIZE, (row - FINER / 2) * SPACING - HALF_SIZE):
+					_clear(ground, column, row)
+	_clear_road(ground, Road.along(CoastRoad.ROUTE, 60), Vector2.ONE * (HALF_SIZE + FINER / 2 * SPACING), SPACING)
 	var margin := (DRAWN - CELLS * FINER) / 2
 	var corner := -HALF_SIZE - margin * SPACING
-	_lay_ground(_amid(heights, margin, Color(SEA_FLOOR, 0.0, 0.0)), _amid(_land.ground, margin, Color(SHORE, 0.5)), SPACING, Vector2(corner, corner), 0.02, 0.03)
+	_lay_ground(_amid(heights, margin, Color(SEA_FLOOR, 0.0, 0.0)), _amid(ground, margin, Color(SHORE, 0.5)), SPACING, Vector2(corner, corner))
 
 
-## Draws ground from pictures of its heights and colours, whose first pixel is at corner (x and z). The two textures repeat
-## this many times a metre.
-func _lay_ground(heights: Image, colours: Image, spacing: float, corner: Vector2, rock: float, grass: float) -> void:
+## Keeps stones and heather off the points of a picture of the ground that buildings stand on. from is where its first pixel is, to take off.
+func _clear_buildings(ground: Image, buildings: PackedFloat32Array, from: Vector2, spacing: float) -> void:
+	for i in range(0, buildings.size(), City.STRIDE):
+		_clear(ground, roundi((buildings[i] + from.x) / spacing), roundi((buildings[i + 1] + from.y) / spacing))
+
+
+## Keeps everything off a road through points from Road.along(), as far as the picture goes.
+## shortcut: looks at the four corners around each point, so add the middle if spacing gets smaller than a road is wide, 12 m.
+func _clear_road(ground: Image, points: PackedVector3Array, from: Vector2, spacing: float) -> void:
+	var half := Road.ACROSS[-1] + 1.0
+	for point in points:
+		for aside: Vector2 in [Vector2(-half, -half), Vector2(half, -half), Vector2(-half, half), Vector2(half, half)]:
+			var at := Vector2i(((Vector2(point.x, point.y) + aside + from) / spacing).round())
+			if Rect2i(Vector2i.ZERO, ground.get_size()).has_point(at):
+				_clear(ground, at.x, at.y, ROAD)
+
+
+func _clear(ground: Image, column: int, row: int, mark := CLEARED) -> void:
+	var colour := ground.get_pixel(column, row)
+	if colour.a > 0.45: # not in a lake
+		ground.set_pixel(column, row, Color(colour, mark))
+
+
+## Draws ground from pictures of its heights and colours, whose first pixel is at corner (x and z).
+## ground.gdshader works out from them where rock, grass, heath and stones lie.
+func _lay_ground(heights: Image, colours: Image, spacing: float, corner: Vector2) -> void:
 	var ground := Terrain3D.new()
 	ground.name = "Ground"
 	ground.collision_mode = Terrain3DCollision.DISABLED # the game asks height_at() instead
@@ -177,13 +219,13 @@ func _lay_ground(heights: Image, colours: Image, spacing: float, corner: Vector2
 	ground.material = Terrain3DMaterial.new()
 	add_child(ground)
 	ground.change_region_size(REGION)
-	ground.assets.set_texture_asset(0, _texture("Rock", Color("#a4a4a4"), Color("#f0f0f0"), rock, 3))
-	ground.assets.set_texture_asset(1, _texture("Grass", Color("#b4b4b4"), Color("#f8f8f8"), grass, 4))
 	ground.material.world_background = Terrain3DMaterial.NONE
-	ground.material.auto_shader_enabled = true
-	for setting: Array in [["auto_base_texture", 0], ["auto_overlay_texture", 1], ["auto_slope", 1.6], ["auto_height_reduction", 0.0]]:
-		ground.material.set_shader_param(setting[0], setting[1])
+	ground.material.shader_override = preload("res://src/world/ground.gdshader")
+	ground.material.shader_override_enabled = true
+	for texture: String in ["colours", "reliefs", "wear"]:
+		ground.material.set_shader_param(texture, load(TEXTURES % texture))
 	ground.data.import_images([heights, null, colours], Vector3(corner.x, 0.0, corner.y), 0.0, 1.0)
+	ground.material.show_checkered = false # which it turns on as it has no textures of its own
 
 
 ## Puts a picture of our map in the middle of what Terrain3D draws, with one colour around it.
@@ -245,3 +287,14 @@ func _add_city() -> void:
 func _add_roads() -> void:
 	for piece in Road.meshes(Road.along(CoastRoad.ROUTE, 60), highest_drawn_at, func(_x: float, _z: float) -> bool: return false):
 		add_child(piece)
+
+
+func _strips() -> Array[Airbase.Strip]:
+	return Airbase.strips()
+
+
+func _add_ground_cover() -> void:
+	var cover := GroundCover.new()
+	cover.name = "GroundCover"
+	add_child(cover)
+	cover.scatter(self, $Ground, _strips())

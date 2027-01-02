@@ -160,6 +160,10 @@ func strip() -> Airbase.Strip:
 	return _strip
 
 
+func _strips() -> Array[Airbase.Strip]:
+	return [_strip]
+
+
 ## The road through a row on the map, up the valley, from the start of the shared stretch to the end of the next one.
 func road(row: int) -> PackedVector2Array:
 	return Transform2D(0.0, START + Vector2(0.0, row * PERIOD.y)) * _data.roads[row]
@@ -206,9 +210,10 @@ func _add_ground() -> void:
 	var colours: Array[Image] = []
 	for row in _data.rows:
 		heights.append(row.heights)
-		colours.append(row.ground)
-	# Textures 64 and 32 m wide, which both go into a jump a whole number of times.
-	_lay_ground(_spread(heights), _spread(colours), GRID, CORNER, 1.0 / 64.0, 1.0 / 32.0)
+		colours.append(row.ground.duplicate())
+		_clear_buildings(colours[-1], row.buildings, Vector2.ZERO, GRID)
+		_clear_road(colours[-1], Road.along(_data.roads[colours.size() - 1], 12), Vector2.ZERO, GRID)
+	_lay_ground(_spread(heights), _spread(colours), GRID, CORNER)
 
 
 ## The sea knows its depth at every other point, which takes a quarter of the memory.

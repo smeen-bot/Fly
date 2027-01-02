@@ -219,9 +219,13 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     give under the weight. Looks only: flight, hits and missiles do not depend on it. Bullets start at the model's gun port.
   - Its two fuel tanks stay hidden; the loadout hangs its own with the same mesh.
   - The engine nozzle and the canopy do not move.
-- Ground (`src/world/terrain.gd`): the map's heights, a point every 14 m, with rock on slopes and grass elsewhere,
-  drawn by the Terrain3D add-on (`addons/terrain_3d`, MIT, v1.1.0). Only its Windows and Linux libraries are included.
-  Crashes use the same heights.
+- Ground (`src/world/terrain.gd`): the map's heights, a point every 14 m, drawn by the Terrain3D add-on (`addons/terrain_3d`, MIT, v1.1.0).
+  Only its Windows and Linux libraries are included. Crashes use the same heights.
+  - Our own shader (`ground.gdshader`, 2027-01-02) lays rock, turf, heath or stones by the map's colour and the slope. Rock is laid from three sides,
+    so cliffs are not smeared. Within 70 m the relief has depth (parallax). Ridges are worn pale, water streaks the cliffs, and stone by the sea
+    is wet and covered in weed. The textures are our own, painted by `tools/textures/paint_ground.py`. All patterns fit into Fortun's jumps.
+  - Grass, heather and boulders (`ground_cover.gd`) stand around the camera, seen from 60, 240 and 448 m. Looks only: nothing hits them.
+    They stay off runways, buildings, lakes and main roads.
 - Forest (`src/world/trees/forest.gd`): spruce, pine and birch where satellites saw woods, up to 600 m. None on
   the air base or on the enemy's way in Hold the Line. Trees are scenery: nothing hits them. All of
   them are flat pictures that face the camera, at every distance, made by `tools/models/trees.gd`. One closer than its own size is not drawn.

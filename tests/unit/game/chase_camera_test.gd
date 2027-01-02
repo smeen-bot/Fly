@@ -71,3 +71,16 @@ func test_g_moves_the_camera_against_the_pull_up_to_a_limit_without_turning_it()
 	_settle()
 	assert_float(_pilot.global_position.y - eye.y).is_equal_approx(_pilot.most_lag, 0.01)
 	assert_bool(_pilot.global_basis.is_equal_approx(view)).is_true()
+
+
+func test_the_jet_is_out_of_focus_only_when_zoomed_past_it_in_the_chase_view() -> void:
+	_pilot.attributes = CameraAttributesPractical.new()
+	_settle()
+	assert_bool(_pilot.attributes.dof_blur_near_enabled).is_false()
+	_pilot._zoomed = true
+	_settle()
+	assert_bool(_pilot.attributes.dof_blur_near_enabled).is_true()
+	_pilot.toggle_cockpit_view()
+	_pilot._zoomed = true # the HUD has to stay sharp
+	_settle()
+	assert_bool(_pilot.attributes.dof_blur_near_enabled).is_false()

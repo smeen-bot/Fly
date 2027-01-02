@@ -27,6 +27,8 @@ const CHOKES := 1.0
 const SETTLES := 1.0
 ## It is destroyed if the ground has to lift it farther than this many metres in one step.
 const BURIED := 1.5
+## The render layer, besides the world's, of what the rim light behind the picture shines on.
+const RIM_LAYER := 2
 
 @export var spec: AircraftSpec
 @export var team := 0
@@ -153,6 +155,7 @@ func _ready() -> void:
 			var tank: MeshInstance3D = $Model.find_child("FuelTank" + ("Right" if store.position.x > 0.0 else "Left"))
 			store.get_node("Model").mesh = tank.mesh
 			store.get_node("Model").position = -store.position
+	_catch_rim(self)
 	flares = most_flares()
 	model.external_fuel = tank_room()
 	_weigh_missiles()
@@ -492,7 +495,13 @@ func rearm() -> void:
 		missile.visible = rail.shown
 		$Pylons.add_child(missile)
 		_hang(missile)
+	_catch_rim($Pylons)
 	_weigh_missiles()
+
+
+func _catch_rim(part: Node) -> void:
+	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+		mesh.set_layer_mask_value(RIM_LAYER, true)
 
 
 func _hang(missile: Missile) -> void:

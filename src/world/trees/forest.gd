@@ -37,7 +37,7 @@ func plant(terrain: Terrain) -> void:
 				_trees[key] = PackedFloat32Array()
 			_trees[key].append_array(row[key])
 			count += row[key].size() / 12
-	_show_pictures()
+	_show_pictures(1500.0)
 
 
 ## True on the airbase and where the enemy column drives in Hold the Line.
@@ -93,7 +93,8 @@ static func _kind(chance: float, height: float, wood: float) -> int:
 	return PINE if chance < pine else SPRUCE if chance < lerpf(pine, 1.0, 0.55) else SLIM_SPRUCE
 
 
-func _show_pictures() -> void:
+## Beyond shadows_reach, the sun's directional_shadow_max_distance, trees shade themselves.
+func _show_pictures(shadows_reach: float) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 2.0
 	var looks: Array[ShaderMaterial] = []
@@ -102,6 +103,7 @@ func _show_pictures() -> void:
 		var picture: TreePicture = load(MODELS + kind + "_picture.res")
 		looks.append(_picture_material(picture, preload("res://src/world/trees/tree_far.gdshader")))
 		looks[-1].set_shader_parameter("surface_tex", picture.surface)
+		looks[-1].set_shader_parameter("shadow_map_range", shadows_reach)
 		shadows.append(_picture_material(picture, preload("res://src/world/trees/tree_shadow.gdshader")))
 	for chunk: Vector3i in _trees:
 		var trees := MultiMesh.new()

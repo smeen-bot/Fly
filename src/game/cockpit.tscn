@@ -22,7 +22,7 @@ radiance_size = 2
 [sub_resource type="Environment" id="light"]
 sky = SubResource("sky")
 ambient_light_source = 3
-ambient_light_energy = 1.1
+ambient_light_energy = 2.6
 reflected_light_source = 2
 ssao_enabled = true
 ssao_radius = 0.12

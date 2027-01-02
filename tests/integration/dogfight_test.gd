@@ -140,3 +140,16 @@ func test_ground_attack_sortie_has_targets_standing_on_the_ground_and_a_pod_view
 	sortie.player.hit(1000.0)
 	sortie.get_node("PlayerPilot")._process(0.02)
 	assert_bool(sortie.get_node("PodScreen/Thermal").visible).is_false()
+
+
+func test_the_rim_light_shines_on_the_aircraft_and_new_weapons_only() -> void:
+	var sortie: Dogfight = auto_free(load("res://src/game/dogfight.tscn").instantiate())
+	add_child(sortie)
+	sortie.player.rearm()
+	var lit: int = sortie.get_node("PlayerPilot/Rim").light_cull_mask
+	for aircraft: Aircraft in [sortie.player, sortie.enemies[0]]:
+		for mesh: MeshInstance3D in aircraft.find_children("*", "MeshInstance3D", true, false):
+			if not mesh.is_queued_for_deletion():
+				assert_int(mesh.layers & lit).is_not_equal(0)
+	for mesh: VisualInstance3D in sortie.get_node("Airbase").find_children("*", "VisualInstance3D", true, false):
+		assert_int(mesh.layers & lit).is_equal(0)

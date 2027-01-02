@@ -24,15 +24,17 @@ var _rest: Dictionary[String, Basis] = {}
 var _drums: Dictionary[String, StandardMaterial3D] = {}
 
 @onready var _view: SubViewport = $View
+@onready var _light: Environment = $View/Environment.environment
 @onready var _model: Node3D = $View/Model
 @onready var _hud: CockpitHud = $HudPicture/Hud
 @onready var _scope: RadarScope = $RadarPicture/Scope
 
 
-## Shows the cockpit of the aircraft this pilot flies, lit by the world's sun.
-func begin(pilot: PlayerPilot, sun: DirectionalLight3D) -> void:
+## Shows the cockpit of the aircraft this pilot flies, lit by the world's sun and sky.
+func begin(pilot: PlayerPilot, sun: DirectionalLight3D, sky: Sky) -> void:
 	_pilot = pilot
 	_sun = sun
+	_light.sky = sky
 
 
 func _ready() -> void:
@@ -77,6 +79,7 @@ func _process(_delta: float) -> void:
 	$View/Sun.basis = here.inverse() * _sun.global_basis
 	$View/Sun.light_color = _sun.light_color
 	$View/Sun.light_energy = _sun.light_energy * sun_share
+	_light.sky_rotation = here.inverse().get_euler()
 	_set_gauges(_pilot.aircraft.model, here)
 
 

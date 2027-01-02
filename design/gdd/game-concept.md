@@ -220,6 +220,10 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 - Water and sky: wind-driven waves in the fjords and a daylight sky with clouds, painted on it, that lights the scene (`Terrain/Sea` and `Sky` in
   `src/game/dogfight.tscn`), drawn by the Tidewater add-on (`addons/tidewater`, MIT, commit fde756a). The cloud shape in
   `shaders/compute/clouds.glsl` is our own: wide banks with cauliflower tops. Updating the add-on would overwrite it.
+- Light and lens (2027-01-01): all light in the shade comes from the drawn sky, in the cockpit too, where the sky turns against the jet. SSIL bounces light
+  off what is near, contact shadows join things to the ground, and a weak light from beyond the picture (`PlayerPilot/Rim`) draws the edges of aircraft
+  and their weapons, which are on render layer 2 for it. Zoomed in from the chase camera, the jet itself is out of focus; the cockpit and the pod stay sharp.
+  The sun's shadows reach 1,500 m at Stavanger, which pays for most of this, and 2,500 m in Fortun valley, where mountains throw them.
 - Picture (`Environment` in `src/game/dogfight.tscn`): ACES tonemapping, soft shadows in corners (SSAO), and a glow that only things brighter
   than 1.1 get: flames, tracers, flares, the sun and its glitter on the water, not paint or snow. So the colours of flames are above 1.
   Godot's own screen-space reflections are off: the water traces its own, and Godot's do not reach it.

@@ -26,7 +26,7 @@ func plant(terrain: Terrain) -> void:
 				_trees[key] = PackedFloat32Array()
 			_trees[key].append_array(part[key])
 			count += part[key].size() / 12
-	_show_pictures()
+	_show_pictures(SHADOWS_SEEN)
 
 
 ## The trees of one line of cells in a row, by Vector3i(kind, square along, square across all rows), measured from their square's corner.

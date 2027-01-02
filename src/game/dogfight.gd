@@ -69,7 +69,7 @@ func _ready() -> void:
 	_pilot.take(player)
 	_pilot.pod_view_changed.connect(_show_pod_view)
 	_hud.player = _pilot
-	$CockpitView.begin(_pilot, $Sun)
+	$CockpitView.begin(_pilot, $Sun, $Environment.environment.sky)
 	$Screen/Hud/HelmetDisplay.player = _pilot
 	_hud.enemies = enemies
 	if _mission != null:
@@ -117,6 +117,7 @@ func add_ground_target(target: GroundTarget) -> void:
 ## Switches everything that looks different through the targeting pod.
 func _show_pod_view(on: bool) -> void:
 	$PodScreen/Thermal.visible = on
+	$PlayerPilot/Rim.visible = not on
 	RenderingServer.global_shader_parameter_set("thermal_view", on)
 	_terrain.detail_around(player.pod.spot if on else null)
 	for target in _heat.ground_targets:

@@ -308,6 +308,8 @@ func _process(delta: float) -> void:
 		toggle_cockpit_view()
 	var near_fov := aircraft.pod.zoom_fov if pod_view else cockpit_zoom_fov if cockpit_view else zoom_fov
 	fov = lerpf(fov, near_fov if _zoomed else _wide(), minf(zoom_rate * delta, 1.0))
+	if attributes != null: # looking past the jet, which is then out of focus
+		attributes.dof_blur_near_enabled = _zoomed and not pod_view and not cockpit_view
 	_lag = _lag.lerp(settled_lag(), 1.0 - exp(-lag_rate * delta))
 	# Bring the horizon level again, except when looking nearly straight up or down.
 	var tilt := atan2(aim.x.y, aim.y.y)

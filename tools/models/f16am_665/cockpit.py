@@ -17,6 +17,7 @@ from mesh import to_blender
 EYE = np.array([0, .88, -3.90])
 EDGES = {"black": "edge_black", "grey": "edge_grey", "rail": "edge_grey", "seat": "edge_grey"}  # what bevels of these wear: paint rubbed down to the metal
 TILE = .35  # metres that one repeat of the plain textures covers
+MOVE = np.zeros(3)  # from where things are built to where they belong, for a jet whose cockpit sits elsewhere
 
 
 class Frame:
@@ -114,7 +115,7 @@ class Kit:
         points, faces = [], []
         for corners, _, _ in self.polys:
             faces.append(tuple(range(len(points), len(points) + len(corners))))
-            points += [away @ to_blender(p) for p in corners]
+            points += [away @ to_blender(p + MOVE) for p in corners]
         mesh.from_pydata(points, [], faces)
         names = sorted({m for _, m, _ in self.polys})
         for m in names:
@@ -327,6 +328,9 @@ def deck_end(kit):
     kit.poly([(x, y, z) for x, y in half] + [(-x, y, z) for x, y in half[:0:-1]], "black")
 
 
+BROW_FRONT, BROW_POWER = -5.10, 3.2  # where the glare shield begins, and how square its outline is
+
+
 def brow(z):
     """The glare shield at z: how high it is in the middle and at its edge, and half its width."""
     s = exterior.body_ring(z)[8]
@@ -334,29 +338,39 @@ def brow(z):
 
 
 def glareshield(kit):
-    places = list(np.linspace(-5.10, -4.455, 12))
+    places = list(np.linspace(BROW_FRONT, -4.455, 12))
     rows = []
     for z in places:
         top, edge, w = brow(z)
-        rows.append([np.array((x * w, top - (top - edge) * abs(x) ** 3.2, z)) for x in np.linspace(-1, 1, 33)])
+        rows.append([np.array((x * w, top - (top - edge) * abs(x) ** BROW_POWER, z)) for x in np.linspace(-1, 1, 33)])
     for d, z in ((.006, .008), (.020, .010), (.026, .004), (.026, -.06)):  # its padded lip
         rows.append([p + (0, -d, z) for p in rows[len(places) - 1]])
     kit.rings(rows, "pad", closed=False, caps=False)
     return rows[len(places) - 1]
 
 
-def instrument_panel():
-    kit = Kit()
-    glareshield(kit)
-    # The board everything is mounted on, as wide as the walls allow.
+def board(kit):
+    """The board everything is mounted on, as wide as the walls allow."""
     z = PANEL_Z - .012
     top, edge, w = brow(z)
     rows = []
     for y in np.linspace(.665, .285, 24):
         # Under the glare shield, a little lower than it.
-        half = w * max(0, (top - .010 - y) / (top - edge)) ** (1 / 3.2) if y > edge - .010 else inside(z, y, .02)
+        half = w * max(0, (top - .010 - y) / (top - edge)) ** (1 / BROW_POWER) if y > edge - .010 else inside(z, y, .02)
         rows.append([np.array((x * half, y, z)) for x in (-1, -.33, .33, 1)])
     kit.rings(rows, "black", closed=False, caps=False)
+
+
+def display_rim(kit, g, half, high):
+    """The raised edge round a screen, which reaches half to the sides and high up and down."""
+    for a, b, c, d in ((-half - .005, half + .005, high, high + .005), (-half - .005, half + .005, -high - .005, -high), (-half - .005, -half, -high, high), (half, half + .005, -high, high)):
+        kit.slab(g, a, b, c, d, .010, .0135, "black")
+
+
+def instrument_panel():
+    kit = Kit()
+    glareshield(kit)
+    board(kit)
     f = lambda x, y, z, n=(0, .22, 1), up=(0, 1, 0): Frame((x, y, z), n, up)
     mounted(kit, "threat", f(-.155, .585, PANEL_Z))
     mounted(kit, "data_display", f(.155, .612, PANEL_Z))
@@ -373,8 +387,7 @@ def instrument_panel():
         g = f(side * .190, .420, PANEL_Z)
         mounted(kit, "display", g, .010)
         h = .0508
-        for a, b, c, d in ((-h - .005, h + .005, h, h + .005), (-h - .005, h + .005, -h - .005, -h), (-h - .005, -h, -h, h), (h, h + .005, -h, h)):
-            kit.slab(g, a, b, c, d, .010, .0135, "black")
+        display_rim(kit, g, h, h)
         screen = Kit()
         screen.poly([g.at(x, y, .0106) for x, y in ((-h, -h), (h, -h), (h, h), (-h, h))], "screen", [(0, 0), (1, 0), (1, 1), (0, 1)])
         screen.build(name)
@@ -460,10 +473,11 @@ def pedestal():
     dark.build("GearLights")
 
 
-def head_up_display():
+def head_up_display(half=.086, high=.078, middle=.848, indexer=True):
+    """The glass reaches half to the sides and high up and down from its middle. The indexer shows the angle of attack."""
     kit = Kit()
-    f = Frame((0, .848, -4.395), (0, .24, 1))
-    half, low, high = .086, -.078, .078
+    f = Frame((0, middle, -4.395), (0, .24, 1))
+    low = -high
     glass = Kit()
     edge = lambda x: high - .010 * abs(x / half) ** 5
     xs = np.linspace(-half, half, 21)
@@ -478,23 +492,27 @@ def head_up_display():
         kit.rings(rows, "black")
         for y in (low + .012, high - .05):
             screw(kit, Frame(f.at(side * (half + .0085), y, 0), f.x * side, f.y), 0, 0, .0030)
-    base = Frame((0, .716, -4.455), (0, 1, .10), (0, 0, -1))
-    kit.slab(base, -.0945, .0945, -.030, .085, -.060, .006, "black", chamfer=.006)
+    base = Frame((0, middle - .132, -4.455), (0, 1, .10), (0, 0, -1))
+    kit.slab(base, -half - .0085, half + .0085, -.030, .085, -.060, .006, "black", chamfer=.006)
     kit.round(base, 0, .020, [(.050, .006), (.050, .012), (.045, .013), (.044, .009)], "black", 40, cap=False)
     kit.round(base, 0, .020, [(.044, .009), (.030, .0125), (.012, .0145)], "lens", 40)
     for x in (-.062, .062):
         for y in (-.020, .070):
             screw(kit, base.on(x, y, .006), 0, 0, .0032)
+    if indexer:
+        angle_lights(kit)
+    kit.build("HeadUpDisplay")
+
+
+def angle_lights(kit):
     indexer = Frame((-.128, .745, -4.40), (.10, .12, 1))
     kit.slab(indexer, -.010, .010, -.030, .030, -.030, .004, "black", chamfer=.002)
     for y, colour in ((.017, "red"), (0, "green"), (-.017, "orange")):
         kit.slab(indexer, -.0055, .0055, y - .0055, y + .0055, .004, .0046, colour, chamfer=.0002)
     kit.tube([indexer.at(0, -.03, -.015), (-.130, .69, -4.43), (-.126, .655, -4.46)], .004, "black")
-    kit.build("HeadUpDisplay")
 
 
-def consoles():
-    kit = Kit()
+def console_boxes(kit):
     for name, side in (("left_console", -1), ("right_console", 1)):
         f = Frame((side * .347, .205, -3.945), (-side * .07, 1, 0), (0, 0, -1))
         mounted(kit, name, f, .006)
@@ -502,6 +520,11 @@ def consoles():
         w = panels.PANELS[name][0] / 2
         kit.rings([[f.at(x, y, d) for x, y in ((-w, -.55), (w, -.55), (w, .385), (-w, .385))] for d in (-.002, -.33)], "black")
         kit.slab(f, -w, w, -.55, -.385, -.01, .006, "grey")
+
+
+def consoles():
+    kit = Kit()
+    console_boxes(kit)
     # The stick's box, and the stick, which hardly moves on the real jet either.
     f = Frame((.350, .216, -4.235), (-.05, 1, .10), (0, 0, -1))
     kit.round(f, 0, 0, [(.044, 0), (.044, .012), (.036, .020), (.032, .052), (.038, .058), (.038, .064), (.024, .070)], "grey", 32)
@@ -629,6 +652,19 @@ def pedals():
     kit.build("RudderPedals")
 
 
+def pilot():
+    """The finished pilot from pilot.blend."""
+    with bpy.data.libraries.load(str(Path(__file__).with_name("pilot.blend"))) as (_, into):
+        into.objects = ["Pilot"]
+    bpy.data.collections["Cockpit"].objects.link(into.objects[0])
+    return into.objects[0]
+
+
+def joined(first, other):
+    with bpy.context.temp_override(active_object=first, object=first, selected_objects=[first, other], selected_editable_objects=[first, other]):
+        bpy.ops.object.join()
+
+
 def interior():
     """The view from outside: the pilot from pilot.blend in a lighter seat, a plain board and brow in front, plain consoles."""
     kit = seat(light=True)
@@ -639,12 +675,7 @@ def interior():
     for side in (-1, 1):
         kit.slab(Frame((side * .19, .42, z), (0, .2, 1)), -.075, .075, -.075, .075, 0, .01, "black")
         kit.slab(Frame((side * .347, .205, -3.95), (0, 1, 0), (0, 0, -1)), -.09, .09, -.38, .38, -.2, 0, "black")
-    shell = kit.build("Interior", 45)
-    with bpy.data.libraries.load(str(Path(__file__).with_name("pilot.blend"))) as (_, into):
-        into.objects = ["Pilot"]
-    bpy.data.collections["Cockpit"].objects.link(into.objects[0])
-    with bpy.context.temp_override(active_object=shell, object=shell, selected_objects=[shell, into.objects[0]], selected_editable_objects=[shell, into.objects[0]]):
-        bpy.ops.object.join()
+    joined(kit.build("Interior", 45), pilot())
 
 
 def build():

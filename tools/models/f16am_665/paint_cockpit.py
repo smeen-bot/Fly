@@ -366,11 +366,12 @@ def smooth_noise(rng, size, blur):
     return a / np.abs(a).max()
 
 
-def main(out):
+def main(out, name="f16am_665", tiles=True):
+    """Paints a jet's panels, and the looks that repeat, which all jets share."""
     size = (panels.SHEET, panels.SHEET)
     colour, relief, rough = Image.new("RGB", size, PANEL), Image.new("L", size, 128), Image.new("L", size, 158)
-    for name, (x, y, w, h) in panels.PLACE.items():
-        f = draw(name)
+    for panel, (x, y, w, h) in panels.PLACE.items():
+        f = draw(panel)
         for sheet, part in ((colour, f.colour), (relief, f.relief), (rough, f.gloss)):
             small = part.resize((w, h), Image.LANCZOS)
             # Its edge pixels run out into the gap, so that no neighbour shows from afar.
@@ -387,12 +388,14 @@ def main(out):
         scratches = np.maximum(scratches, np.clip((line - 2.9) / .8, 0, 1) * np.clip(patches * 2 + .3, 0, 1))
     c = np.asarray(colour, np.float32) * (1 + .16 * patches[..., None]) + 46 * scratches[..., None]
     r = np.asarray(rough, np.float32) - 14 + 34 * patches - 30 * scratches
-    Image.fromarray(np.uint8(np.clip(c, 0, 255))).save(f"{out}/f16am_665_cockpit_color.png", optimize=True)
+    Image.fromarray(np.uint8(np.clip(c, 0, 255))).save(f"{out}/{name}_cockpit_color.png", optimize=True)
     orm = np.stack([np.full_like(r, 255), np.clip(r, 0, 255), np.zeros_like(r)], 2)
-    Image.fromarray(np.uint8(orm)).save(f"{out}/f16am_665_cockpit_orm.png", optimize=True)
+    Image.fromarray(np.uint8(orm)).save(f"{out}/{name}_cockpit_orm.png", optimize=True)
     grain = np.tile(smooth_noise(rng, 1024, 1.3), (4, 4)) * .05 - scratches * .04  # sprayed paint is never quite smooth
     grain *= np.asarray(rough, np.float32) > 130  # but glass is
-    normal(np.asarray(relief.filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255 + grain, 5).save(f"{out}/f16am_665_cockpit_normal.png", optimize=True)
+    normal(np.asarray(relief.filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255 + grain, 5).save(f"{out}/{name}_cockpit_normal.png", optimize=True)
+    if not tiles:
+        return
     # The drum's strip, 0 to 9 from the top down.
     strip = Image.new("RGB", (192, 2880), (8, 8, 9))
     pen = ImageDraw.Draw(strip)

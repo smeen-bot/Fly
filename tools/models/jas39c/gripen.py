@@ -125,6 +125,16 @@ def hood(s):
     return line + [0, y]
 
 
+def glass_point(s, share):
+    """A point on the glass, share of the way from the sill at s up to the crown. Its frames lean forward, so a high point lies ahead of the sill."""
+    if share == 0:
+        return *sill(s), s
+    lean = .36 * math.sin(share * math.pi / 2) * float(np.interp(s, [GLASS_FRONT, 2.9, HOOP, 4.0, GLASS_END], [0, .6, 1, .7, .06]))
+    at = max(s - lean, GLASS_FRONT)
+    line = resample(hood(at)[::-1], 41)
+    return *(float(np.interp(share, np.linspace(0, 1, 41), line[:, k])) for k in (0, 1)), at
+
+
 def body():
     places = stations((0, .25, 6), (.25, 1.8, 16), (1.8, GLASS_FRONT, 4), (GLASS_FRONT, HOOP, 26), (HOOP, GLASS_END - .004, 14), (GLASS_END - .004, GLASS_END, 1),
                       (GLASS_END, 5.3, 10), (5.3, FAIRING_END, 12), (FAIRING_END, 6.6, 3), (6.6, 10, 26), (10, 13.1, 26), (13.1, BODY_END, 4))
@@ -141,19 +151,11 @@ def body():
     vent = [hood(s) * [1, 1] + [0, .004] for s in (FAIRING_END - .012, FAIRING_END + .03)]
     add("FairingVent", rings_to_part(vent, [FAIRING_END - .012, FAIRING_END + .03]).mirrored(), "Fuselage", "dark")
 
-    # The glass: its frames lean forward, so a point high on the glass lies ahead of the sill beside it.
-    def lean(s, share):
-        return s - .36 * share * float(np.interp(s, [GLASS_FRONT, 2.9, HOOP, 4.0, GLASS_END], [0, .6, 1, .7, .06]))
-
     def strip(places, out=0.0, rows=17):
         part = Part()
         for s in places:
             for share in np.linspace(0, 1, rows):  # from the sill to the crown
-                at = max(lean(s, math.sin(share * math.pi / 2)), GLASS_FRONT)
-                line = resample(hood(at)[::-1], 41)
-                x, y = (np.interp(share, np.linspace(0, 1, 41), line[:, k]) for k in (0, 1))
-                if share == 0:
-                    x, y, at = *sill(s), s
+                x, y, at = glass_point(s, share)
                 part.points.append((x * (1 + out * 2), y + out, at))
         part.faces = [(i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j) for i in range(len(places) - 1) for j in range(rows - 1)]
         return part.mirrored()

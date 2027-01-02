@@ -1,0 +1,21 @@
+# JAS 39C 39268: where everything comes from
+
+This records what was used. It is not a legal opinion.
+
+## Made for this project
+- All geometry: `gripen.py`, with the mesh tools of `../f16am_665` (`mesh.py`, `exterior.py`). No mesh, texture or drawing by anyone else is loaded.
+
+## Measured on
+Photos of the real jet from Wikimedia Commons, kept git-ignored in `design/examples/jas39c/`. They are for measuring and comparing only, and no photo is used as a texture.
+- https://commons.wikimedia.org/wiki/File:2019_Royal_International_Air_Tattoo_1P4A5777_(48379382682).jpg (wallycacsabre, CC BY 2.0): silhouette, canopy, fin, nozzle. Taken 9 degrees off square and rolled 10, which the measures allow for.
+- https://commons.wikimedia.org/wiki/File:2019_Royal_International_Air_Tattoo_1P4A5833_(48379382522).jpg (wallycacsabre, CC BY 2.0): plan, control surfaces, launchers, gun fairing.
+- https://commons.wikimedia.org/wiki/File:2019_Royal_International_Air_Tattoo_1P4A0500-001_(48389044022).jpg and https://commons.wikimedia.org/wiki/File:2019_Royal_International_Air_Tattoo_1P4A0493-001_(48389044292).jpg (wallycacsabre, CC BY 2.0): the top.
+- https://commons.wikimedia.org/wiki/File:Gripen_-_RIAT_2019_(48545073007).jpg and https://commons.wikimedia.org/wiki/File:Gripen_-_RIAT_2019_(49534402213).jpg (Airwolfhound, CC BY-SA 2.0): front view, intakes, nose, nose wheel.
+- https://commons.wikimedia.org/wiki/File:RIAT_2023_showcases_Air_Power_(7932600).jpg (U.S. Air Force, Staff Sgt. Eugene Oliver, public domain) and https://commons.wikimedia.org/wiki/File:2019_Royal_International_Air_Tattoo_1P4A3899_(48395960282).jpg (wallycacsabre, CC BY 2.0): looks.
+- More photos of 39268 on Commons were looked at for the general shape.
+
+Scale: Saab's published length 14.1 m (14.9 with the probe) and span 8.4 m.
+
+## Estimates
+- Cross-sections of the body between the silhouettes, thickness of the wing, canards and fin, the depth of the leading-edge flaps, the air brakes' exact outline, and everything inside the intakes.
+- Nose wheel 3.85 m and main wheels 9.05 m behind the radome's tip: from the nose photo and a landing photo, good to about 0.2 m.

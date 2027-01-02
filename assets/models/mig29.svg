@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048">
-<!-- MiG-29 paint, made by hand for this game. Layout: _mig_uv() in tools/models/build.gd. Colours: darker than the Russian aircraft ramp of the art bible, because pale grey vanished against the snow. -->
+<!-- MiG-29 paint, made by hand for this game. Layout: spots() in tools/models/units/paint_air.py. Colours: darker than the Russian aircraft ramp of the art bible, because pale grey vanished against the snow. -->
 <rect width="2048" height="2048" fill="#7f8791"/>
 <g transform="translate(920 550) scale(92)">
 <polygon points="-4.6,-1.6 -3.1,-1.7 -1.6,-0.2 -2.6,0.3 -3.4,-0.5" fill="#515c6b"/>

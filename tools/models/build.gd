@@ -1,21 +1,14 @@
 extends SceneTree
-## Builds the MiG-29, Tu-95MS, weapon, pod and ground target meshes in assets/models from the measurements below.
+## Builds the weapon, pod, building and store meshes in assets/models from the measurements below. Vehicles and the other aircraft come from units/.
 ## Run: Godot --headless --path . -s res://tools/models/build.gd   (add "-- airbase" for only the airbase's buildings, "-- stores" for only _stores())
-## Shapes were measured by eye from drawings and photos on Wikimedia Commons (the MiG-29, Tu-95MS and AA-11 line drawings,
-## and a photo of an AIM-9M); no one else's model or texture is used. The newer vehicles (from the BMP-2MD
-## to the NASAMS) were shaped from published sizes and memory of their looks, not from drawings. The nose points to -z. The MiG-29's paint
-## is assets/models/mig29.svg, whose layout is in _mig_uv(), and the Tu-95MS's tu95.svg, laid out in _bear_uv().
+## Shapes were measured by eye from drawings and photos on Wikimedia Commons (the AA-11 line drawing and a photo of an AIM-9M);
+## no one else's model or texture is used. The nose points to -z.
 ## The weapons wear the F-16AM's repeating paint. After a change to STENCILS run paint_stencils.py beside this file and import first.
 ## "-- weapons" builds only them, with the pods, racks and tanks.
 
 const OUT := "res://assets/models/"
-## The MiG-29's tables are in drawing units; this makes the wingspan 11.36 m.
-const MIG_SCALE := 0.9525
-## The Tu-95MS's are pixels of its drawing, measured from the middle of the wing. This makes the wingspan 50 m.
+## Metres to a pixel of the Tu-95MS's drawing, as in units/aircraft.py.
 const BEAR_SCALE := 0.0526
-const BEAR_PALE := Color("#8c9196")
-const BEAR_FRAME := Color("#4a5563")
-const BEAR_DARK := Color("#3f464f")
 const DARK := Color("#17191c")
 ## Colours and scans of the airbase's buildings.
 const TEXTURES := "res://assets/textures/airbase/"
@@ -36,8 +29,6 @@ const LETTER := 0.5
 
 ## One entry for each surface: corner positions, normals, colours and UVs of its triangles.
 var _surfaces := {}
-## Finds a point's place on the paint of the aircraft being built.
-var _uv := _mig_uv
 
 
 func _init() -> void:
@@ -53,23 +44,8 @@ func _init() -> void:
 	if "airbase" in OS.get_cmdline_user_args():
 		quit()
 		return
-	_mig29()
-	_tu95()
-	_tu95_propeller()
-	_tu95_tail_guns()
+	_tu95_propeller_blur()
 	_weapons()
-	_tank()
-	_ifv("ifv", Color("#666a50"))
-	_ifv("bmp2md", Color("#4b5740"))
-	_btr82a()
-	_tunguska()
-	_pantsir()
-	_tor()
-	_leopard("leopard2a4no", Color("#4d5743"), false)
-	_leopard("strv122", Color("#475139"), true)
-	_cv90("cv9030n", Color("#4d5743"), false)
-	_cv90("cv9040", Color("#475139"), true)
-	_nasams()
 	_sam()
 	_warehouse()
 	_fuel_tank()
@@ -91,280 +67,9 @@ func _weapons() -> void:
 	_stores()
 
 
-# --- MiG-29 ---
-
-func _mig29() -> void:
-	# Nose, cockpit and spine: z, half width, top, bottom, squareness.
-	var fuselage := []
-	for r: Array in [[-8.85, 0.05, -0.26, -0.36, 2.0], [-8.6, 0.15, -0.16, -0.42, 2.0], [-8.3, 0.26, -0.02, -0.48, 2.0],
-			[-8.0, 0.335, 0.1, -0.53, 2.0], [-7.5, 0.415, 0.25, -0.565, 2.0], [-7.05, 0.45, 0.35, -0.565, 2.0],
-			[-6.5, 0.465, 0.47, -0.55, 2.0], [-5.8, 0.49, 0.62, -0.51, 2.1], [-5.2, 0.5, 0.68, -0.49, 2.3],
-			[-4.5, 0.5, 0.74, -0.46, 2.4], [-3.8, 0.49, 0.82, -0.44, 2.4], [-3.36, 0.47, 0.87, -0.43, 2.4],
-			[-3.24, 0.46, 1.13, -0.43, 2.2], [-2.5, 0.43, 1.03, -0.43, 2.1], [-1.5, 0.39, 0.84, -0.4, 2.0],
-			[-0.5, 0.36, 0.68, -0.38, 2.0], [0.0, 0.34, 0.61, -0.36, 2.0], [1.0, 0.31, 0.5, -0.35, 2.0],
-			[2.0, 0.29, 0.42, -0.34, 2.0], [3.5, 0.27, 0.35, -0.33, 2.0], [5.0, 0.24, 0.22, -0.3, 2.0]]:
-		fuselage.append(_ring(r[0], 0.0, r[1], r[2], r[3], r[4], 28))
-	_add("paint", _loft(fuselage))
-	# The flat body and leading edge extensions: z, half width, edge height, top, bottom.
-	var body := []
-	for r: Array in [[-5.7, 0.47, 0.0, 0.12, -0.12], [-5.0, 0.64, 0.02, 0.22, -0.16], [-4.0, 0.95, 0.04, 0.31, -0.24],
-			[-3.0, 1.25, 0.05, 0.38, -0.3], [-2.0, 1.5, 0.05, 0.42, -0.34], [-1.3, 1.64, 0.04, 0.42, -0.36],
-			[-0.7, 1.73, 0.02, 0.42, -0.38], [0.2, 1.74, 0.0, 0.4, -0.4], [1.5, 1.74, -0.02, 0.36, -0.4],
-			[3.0, 1.72, -0.05, 0.3, -0.38], [4.3, 1.66, -0.06, 0.23, -0.34], [5.2, 1.52, -0.06, 0.13, -0.28]]:
-		body.append(_lens(r))
-	_add("paint", _loft(body))
-	# The flat tail between the engines.
-	var beaver := []
-	for r: Array in [[3.0, 0.4, 0.2, -0.5], [5.2, 0.38, 0.14, -0.5], [6.0, 0.35, 0.02, -0.38], [6.15, 0.3, -0.05, -0.3]]:
-		beaver.append(_ring(r[0], 0.0, r[1], r[2], r[3], 5.0, 20))
-	_add("paint", _loft(beaver))
-	_canopy()
-	_pair(_nacelle)
-	_pair(_wing)
-	_pair(_tail)
-	# Pitot, infrared ball beside it, and the aerial on the spine.
-	_add("detail", _loft([_ring(-9.98, 0.0, 0.008, -0.434, -0.45, 2.0, 8), _ring(-9.35, 0.0, 0.02, -0.36, -0.4, 2.0, 8),
-			_ring(-8.8, 0.0, 0.055, -0.255, -0.365, 2.0, 8)]), Color("#8c9196"))
-	_add("detail", _turn(Vector3(0.17, 0.56, -5.98),
-			[[-0.13, 0.0], [-0.11, 0.07], [-0.05, 0.12], [0.03, 0.13], [0.25, 0.1], [0.45, 0.0]], 14), Color("#1d2226"))
-	_add("detail", _blade([[Vector3(0, 0.9, -2.4), Vector3(0, 0.9, -2.15), 0.02], [Vector3(0, 1.36, -2.03), Vector3(0, 1.36, -1.96), 0.01]],
-			Vector3.RIGHT), DARK)
-
-	var paint := StandardMaterial3D.new()
-	paint.albedo_texture = load(OUT + "mig29.svg")
-	paint.metallic = 0.1
-	paint.roughness = 0.55
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.09, 0.1, 0.1)
-	glass.metallic = 0.7
-	glass.roughness = 0.1
-	_save("mig29", {"paint": paint, "detail": _vertex_paint(0.35, 0.45), "glass": glass}, MIG_SCALE)
-
-
-func _canopy() -> void:
-	var glass := []
-	for r: Array in [[-5.86, 0.08, 0.61], [-5.72, 0.27, 0.71], [-5.4, 0.38, 0.88], [-4.92, 0.425, 1.14], [-4.5, 0.43, 1.245],
-			[-4.1, 0.425, 1.265], [-3.7, 0.41, 1.225], [-3.24, 0.385, 1.14]]:
-		glass.append(_ring(r[0], 0.0, r[1], r[2], 0.1, 2.3, 24))
-	_add("glass", _loft(glass))
-	for r: Array in [[-4.96, -4.86, 0.44, 1.135, 1.18], [-3.36, -3.22, 0.405, 1.18, 1.155]]:
-		_add("detail", _loft([_ring(r[0], 0.0, r[2], r[3], 0.1, 2.3, 24), _ring(r[1], 0.0, r[2], r[4], 0.1, 2.3, 24)]), Color("#4a5563"))
-
-
-## Right-hand engine: intake with its slanted mouth, duct, and nozzle.
-func _nacelle() -> Array:
-	var outer := []
-	# z of the top edge, centre, half width, top, bottom, squareness, how far back it slants for each unit down.
-	for r: Array in [[-2.97, 0.83, 0.38, -0.27, -1.03, 9.0, 1.74], [-2.0, 0.84, 0.4, -0.27, -1.2, 7.0, 0.95],
-			[-0.9, 0.85, 0.44, -0.2, -1.21, 5.5, 0.2], [0.2, 0.86, 0.47, -0.05, -1.17, 4.2, 0.0], [1.4, 0.88, 0.51, 0.1, -1.12, 3.2, 0.0],
-			[2.7, 0.9, 0.54, 0.24, -1.07, 2.6, 0.0], [3.8, 0.92, 0.55, 0.27, -1.03, 2.2, 0.0], [4.7, 0.93, 0.55, 0.2, -0.98, 2.0, 0.0],
-			[5.3, 0.93, 0.53, 0.14, -0.91, 2.0, 0.0]]:
-		outer.append(_ring(r[0], r[1], r[2], r[3], r[4], r[5], 28, r[6]))
-	var lip := _ring(-2.97, 0.83, 0.35, -0.3, -1.0, 9.0, 28, 1.74)
-	var pieces := [["paint", _loft(outer, false), Color.WHITE], ["detail", _loft([outer[0], lip], false, true), Color("#6b7684")],
-			["detail", _loft([lip, _ring(-1.2, 0.85, 0.33, -0.33, -0.98, 5.0, 28), _ring(0.4, 0.87, 0.32, -0.3, -0.95, 2.0, 28)], true, true), DARK]]
-	# Nozzle: a heat-stained ring, then dark petals round a black throat.
-	var centre := Vector3(0.93, -0.385, 0.0)
-	pieces.append(["detail", _turn(centre, [[5.2, 0.525], [5.5, 0.535], [5.76, 0.52]], 28), Color("#59585a")])
-	var petals := _turn(centre, [[5.76, 0.52], [6.2, 0.51], [6.55, 0.47]], 28)
-	pieces.append(["petals", petals, Color.WHITE])
-	pieces.append(["detail", _turn(centre, [[6.55, 0.47], [6.55, 0.44], [6.1, 0.4], [5.6, 0.36], [5.6, 0.0]], 28), Color("#0c0d0f")])
-	return pieces
-
-
-## Right-hand wing, with its three pylons.
-func _wing() -> Array:
-	var stations := []
-	for r: Array in [[1.5, -0.93, 3.65, 0.22], [3.3, 0.72, 3.99, 0.17], [5.13, 2.4, 4.31, 0.1], [5.45, 2.72, 4.37, 0.09],
-			[5.7, 3.04, 4.41, 0.07], [5.85, 3.36, 4.43, 0.05], [5.94, 3.8, 4.38, 0.01]]:
-		var y: float = -0.05 - (r[0] - 1.73) * 0.042
-		stations.append([Vector3(r[0], y, r[1]), Vector3(r[0], y, r[2]), r[3]])
-	var pieces := [["paint", _blade(stations, Vector3.UP), Color.WHITE]]
-	# The outermost holds the R-73: the scene puts it 4.6 m out and 0.4 m down.
-	for r: Array in [[4.83, 0.0, 0.0, 1.2], [3.72, -1.0, 0.045, 1.65], [2.62, -2.0, 0.09, 1.65]]:
-		var rings := []
-		for p: Array in [[r[3], 0.012, -0.2, -0.25], [r[3] + 0.4, 0.055, -0.17, -0.325], [3.3, 0.06, -0.17, -0.335], [3.75, 0.02, -0.2, -0.28]]:
-			rings.append(_ring(p[0] + r[1], r[0], p[1], p[2] + r[2], p[3] + r[2], 6.0, 12))
-		pieces.append(["paint", _loft(rings), Color.WHITE])
-	return pieces
-
-
-## Right-hand fin with its forward extension, tailplane, and the boom that carries both.
-func _tail() -> Array:
-	var fin := []
-	for r: Array in [[-0.08, 1.9, -0.08, 6.45, 0.15], [0.32, 2.55, 0.32, 6.47, 0.13], [0.66, 3.75, 0.55, 6.6, 0.12],
-			[1.7, 4.89, 1.7, 6.69, 0.09], [2.5, 5.77, 2.4, 6.65, 0.06], [2.79, 6.09, 2.56, 6.65, 0.03]]:
-		fin.append([Vector3(1.7 + r[0] * 0.105, r[0], r[1]), Vector3(1.7 + r[2] * 0.105, r[2], r[3]), r[4]])
-	var plane := []
-	for r: Array in [[1.6, 4.36, 7.0, 0.13], [3.75, 6.87, 7.98, 0.06], [3.9, 7.08, 7.97, 0.045], [3.98, 7.38, 7.8, 0.01]]:
-		var y: float = -0.12 - (r[0] - 1.6) * 0.06
-		plane.append([Vector3(r[0], y, r[1]), Vector3(r[0], y, r[2]), r[3]])
-	var boom := []
-	for r: Array in [[2.4, 1.7, 0.04, 0.0, -0.1], [3.4, 1.7, 0.14, 0.08, -0.22], [4.8, 1.69, 0.2, 0.1, -0.28],
-			[5.9, 1.7, 0.17, 0.06, -0.26], [6.5, 1.71, 0.1, 0.0, -0.2], [6.78, 1.71, 0.02, -0.07, -0.13]]:
-		boom.append(_ring(r[0], r[1], r[2], r[3], r[4], 2.6, 14))
-	var extension := []
-	for r: Array in [[0.3, 0.02, 0.02], [0.7, 0.07, 0.26], [2.4, 0.08, 0.3], [3.4, 0.05, 0.25]]:
-		extension.append(_ring(r[0], 1.62, r[1], r[2], -0.08, 4.0, 12))
-	# Radar warning fairing at the back of the fin.
-	var fairing := []
-	for r: Array in [[5.95, 0.005], [6.15, 0.05], [6.6, 0.05], [6.92, 0.01]]:
-		fairing.append(_ring(r[0], 1.92, r[1], 2.09 + r[1], 2.09 - r[1], 2.0, 8))
-	return [["paint", _blade(fin, Vector3.RIGHT), Color.WHITE], ["paint", _blade(plane, Vector3.UP), Color.WHITE],
-			["paint", _loft(boom), Color.WHITE], ["paint", _loft(extension), Color.WHITE], ["detail", _loft(fairing), Color("#8c9196")]]
-
-
-# --- Tu-95MS ---
-
-func _tu95() -> void:
-	_uv = _bear_uv
-	# z, half width, top, bottom. The nose is a deep radome under a blunt upper bulge.
-	var fuselage := []
-	for r: Array in [[-410, 1, -9, -13], [-408, 7, -4, -17], [-404, 12, 4, -19.5], [-396, 16.5, 9.5, -22], [-381, 20.5, 13.5, -24],
-			[-363, 23.5, 17, -25.5], [-347, 25.3, 18.5, -26], [-336, 26, 25, -26], [-326, 26, 27, -26], [-200, 26, 27, -26], [90, 26, 27, -26],
-			[146, 23, 27, -23], [210, 18, 27, -18], [325, 13, 24.5, -9], [400, 10.5, 23, -4.5], [428, 9.5, 22.5, -3], [442, 7.5, 19, -1], [446, 6, 16, 2]]:
-		fuselage.append(_ring(r[0], 0.0, r[1], r[2], r[3], 2.1, 40))
-	_add("paint", _loft(fuselage))
-	_bear_cockpit()
-	# Tail gunner: glass at the very end, twin guns and the radar above and below.
-	_add("glass", _loft([_ring(436, 0.0, 8.9, 19.5, 5, 2.3, 20), _ring(447, 0.0, 6.6, 17, 5, 2.3, 20), _ring(452, 0.0, 3.0, 13, 7, 2.0, 20)]))
-	for frame: Array in [[437.0, 9.1, 19.8], [446.2, 7.0, 17.3]]:
-		_add("detail", _loft([_ring(frame[0], 0.0, frame[1], frame[2], 4.0, 2.3, 20), _ring(frame[0] + 1.2, 0.0, frame[1] - 0.2, frame[2] - 0.3, 4.2, 2.3, 20)]), BEAR_FRAME)
-	_add("detail", _turn(Vector3(0, 5, 438), [[0.0, 0.0], [2.0, 4.5], [10.0, 4.5], [14.0, 0.0]], 14), DARK)
-	_add("detail", _loft([_ring(424, 0.0, 1.0, -3.0, -5.0, 2.0, 14), _ring(428, 0.0, 5.0, -2.0, -8.0, 2.4, 14), _ring(438, 0.0, 5.0, -1.0, -8.0, 2.4, 14),
-			_ring(441, 0.0, 3.0, -2.0, -6.0, 2.0, 14)]), BEAR_PALE)
-	# Fin with its long forward fillet, the warning radar on its tip, and the mast.
-	var fin := []
-	for r: Array in [[22, 236, 440, 7], [27, 239, 441, 7], [38, 274, 442, 8], [44, 296, 443, 9], [49, 311, 444.5, 9], [105, 366, 460, 7],
-			[158, 417, 474.5, 5], [165, 425, 474, 4], [168.5, 433, 470, 2]]:
-		fin.append([Vector3(0, r[0], r[1]), Vector3(0, r[0], r[2]), r[3]])
-	_add("paint_wing", _blade(fin, Vector3.RIGHT))
-	_add("detail", _turn(Vector3(0, 167.5, 452), [[0.0, 0.0], [3.0, 3.2], [9.0, 5.0], [22.0, 5.0], [28.0, 3.2], [31.0, 0.0]], 16), BEAR_PALE)
-	_add("detail", _blade([[Vector3(0, 160, 423), Vector3(0, 160, 425), 1.2], [Vector3(0, 178, 424), Vector3(0, 178, 425), 0.6]], Vector3.RIGHT), DARK)
-	# Refuelling probe, off the top of the nose.
-	_add("detail", _turn(Vector3(0, 14, -448), [[0.0, 0.0], [1.0, 0.7], [7.0, 0.8], [7.0, 1.5], [9.0, 1.5], [44.0, 1.8], [44.0, 2.5], [49.0, 2.5], [49.0, 2.0], [80.0, 2.2], [96.0, 0.5]], 10), BEAR_FRAME)
-	# Along the back: two aerial fairings, the observation domes and a blade aerial.
-	for r: Array in [[-10.0, -215.0, -142.0], [10.0, 35.0, 100.0]]:
-		_add("paint", _loft([_ring(r[1], r[0], 1.0, 26.0, 20.0, 3.0, 12), _ring(r[1] + 3.0, r[0], 2.0, 30.5, 20.0, 4.0, 12),
-				_ring(r[2] - 3.0, r[0], 2.0, 30.5, 20.0, 4.0, 12), _ring(r[2], r[0], 1.0, 26.0, 20.0, 3.0, 12)]))
-	for r: Array in [[-248.0, 5.0], [147.0, 6.5], [122.5, 5.0], [110.5, 5.0]]:
-		_add("glass", _dome(Vector3(0, 26.3, r[0]), Vector3(r[1], 5.0, r[1])))
-		_add("detail", _dome(Vector3(0, 25.6, r[0]), Vector3(r[1] + 1.2, 2.0, r[1] + 1.2)), BEAR_FRAME)
-	_add("detail", _blade([[Vector3(0, 26, -312), Vector3(0, 26, -307), 1.2], [Vector3(0, 35, -309), Vector3(0, 35, -306.5), 0.6]], Vector3.RIGHT), BEAR_PALE)
-	# Under the belly: the big blister behind the nose, small aerials.
-	_add("detail", _dome(Vector3(0, -25, -257), Vector3(13, -6.5, 23)), BEAR_PALE)
-	_add("detail", _dome(Vector3(0, -24.5, -361), Vector3(3, -5.0, 4)), BEAR_PALE)
-	for r: Array in [[-348.0, -24.0, -33.0], [347.0, -6.0, -16.0]]:
-		_add("detail", _blade([[Vector3(0, r[1], r[0]), Vector3(0, r[1], r[0] + 6.0), 1.6], [Vector3(0, r[2], r[0] + 2.0), Vector3(0, r[2], r[0] + 5.0), 0.8]], Vector3.RIGHT), BEAR_FRAME)
-	# The fuel pipe from the probe, on the right side only.
-	_add("detail", _loft([_ring(-354, 25.3, 0.4, -8.0, -9.0, 2.0, 10), _ring(-349, 25.8, 1.9, -6.5, -10.5, 2.0, 10), _ring(-250, 25.8, 1.9, -7.0, -11.0, 2.0, 10),
-			_ring(-245, 25.3, 0.4, -8.5, -9.5, 2.0, 10)]), BEAR_PALE)
-	_pair(_bear_side)
-	var paint := StandardMaterial3D.new()
-	paint.albedo_texture = load(OUT + "tu95.svg")
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC # keeps the wing stars sharp from the side
-	paint.metallic = 0.15
-	paint.roughness = 0.5
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.09, 0.1, 0.1)
-	glass.metallic = 0.7
-	glass.roughness = 0.1
-	_save("tu95", {"paint": paint, "detail": _vertex_paint(0.15, 0.5), "glass": glass}, BEAR_SCALE)
-
-
-## The stepped cockpit: glass all round, framed, under a solid roof.
-func _bear_cockpit() -> void:
-	# z, half width, top, bottom.
-	var shape := [[-363, 11, 17.3, 8], [-358, 17, 21, 8], [-351, 21, 25.2, 8], [-344, 23.4, 27.2, 8], [-333, 25, 27.8, 8], [-326, 25.3, 27.4, 8]]
-	var glass := []
-	for r: Array in shape:
-		glass.append(_ring(r[0], 0.0, r[1], r[2], r[3], 2.3, 32))
-	_add("glass", _loft(glass))
-	for frame: Array in [[-362.6, -360.6, 11.8, 17.9, 14.9, 19.7], [-344.6, -343.0, 23.6, 27.4, 23.9, 27.7], [-334.4, -326.0, 25.3, 28.1, 25.7, 27.8]]:
-		_add("detail", _loft([_ring(frame[0], 0.0, frame[2], frame[3], 7.6, 2.3, 32), _ring(frame[1], 0.0, frame[4], frame[5], 7.6, 2.3, 32)]), BEAR_FRAME)
-	# Bars that run back over the glass, at these places round it.
-	for part: float in [0.09, 0.2, 0.34, 0.5, 0.66, 0.8, 0.91]:
-		var bars := []
-		for r: Array in shape:
-			var angle := PI * part
-			var across: float = signf(cos(angle)) * pow(absf(cos(angle)), 2.0 / 2.3) * r[1]
-			var up := lerpf(r[3], r[2], pow(sin(angle), 2.0 / 2.3) * 0.5 + 0.5)
-			bars.append(_ring(r[0], across, 0.55, up + 0.5, up - 0.5, 3.0, 6))
-		_add("detail", _loft(bars), BEAR_FRAME)
-	_add("detail", _loft([_ring(-347, 0.0, 9.0, 27.0, 20.0, 3.0, 20), _ring(-343, 0.0, 12.0, 28.2, 20.0, 3.0, 20), _ring(-326, 0.0, 13.0, 28.3, 20.0, 3.0, 20)]), BEAR_FRAME)
-
-
-## Right-hand wing with fences and flap tracks, tailplane, both engines, the wheel pod and the side blisters.
-func _bear_side() -> Array:
-	var wing := []
-	for r: Array in [[0, 6, -218, -29, 25], [26, 5.5, -200, -41, 23], [60, 4.3, -177, -26, 20.5], [120, 2, -136, 1, 17], [210, -1.2, -70, 40, 12.5],
-			[298, -4, -5, 80, 9], [400, -7, 63, 125, 6], [462, -8.8, 103, 152.5, 4.2], [471, -9, 112, 156, 3], [475, -9.1, 124, 154, 0.8]]:
-		wing.append([Vector3(r[0], r[1], r[2]), Vector3(r[0], r[1], r[3]), r[4]])
-	var plane := []
-	for r: Array in [[0, 30, 303, 406, 9], [9, 30, 310, 410, 9], [70, 31, 367, 440, 6.5], [133, 32, 426, 475, 4], [139, 32, 434, 477, 2.5], [141, 32, 443, 474, 0.8]]:
-		plane.append([Vector3(r[0], r[1], r[2]), Vector3(r[0], r[1], r[3]), r[4]])
-	var pieces := [["paint_wing", _blade(wing, Vector3.UP), Color.WHITE], ["paint_wing", _blade(plane, Vector3.UP), Color.WHITE]]
-	# Fences: distance out, wing height there, front, back.
-	for r: Array in [[171.0, 0.2, -88.0, 18.0], [273.0, -3.2, -18.0, 66.0], [404.0, -7.1, 67.0, 124.0]]:
-		var rise := lerpf(10.5, 6.0, (r[0] - 171.0) / 233.0)
-		pieces.append(["detail", _blade([[Vector3(r[0], r[1], r[2] + 3.0), Vector3(r[0], r[1], r[3]), 0.8],
-				[Vector3(r[0], r[1] + rise, r[2] + 8.0), Vector3(r[0], r[1] + rise * 0.7, r[3] - 2.0), 0.5]], Vector3.RIGHT), BEAR_FRAME])
-	# Flap tracks under the rear edge.
-	for r: Array in [[151.0, -21.0, 1.0], [207.0, 8.0, -1.2], [254.0, 30.0, -2.6], [305.0, 60.0, -4.2]]:
-		pieces.append(["detail", _loft([_ring(r[1], r[0], 0.4, r[2] - 1.5, r[2] - 3.0, 2.0, 10), _ring(r[1] + 8.0, r[0], 1.8, r[2] + 0.5, r[2] - 5.0, 2.0, 10),
-				_ring(r[1] + 18.0, r[0], 1.6, r[2] + 1.0, r[2] - 3.5, 2.0, 10), _ring(r[1] + 27.0, r[0], 0.3, r[2] + 0.5, r[2] - 0.5, 2.0, 10)]), BEAR_DARK])
-	# The inner engine's fairing runs on behind the wing as the wheel pod.
-	var pod := []
-	for r: Array in [[-110, 9, -4, -16], [-90, 13, 0, -23], [-60, 15, 2, -28], [0, 15, 3, -28.5], [35, 13, 2, -25], [60, 9, -1.5, -19], [74, 4.5, -5, -13.5], [80, 0.8, -8.5, -10]]:
-		pod.append(_ring(r[0], 120.0, r[1], r[2], r[3], 2.3, 24))
-	pieces.append(["paint_engine", _loft(pod), Color.WHITE])
-	_bear_engine(pieces, 120.0, -9.0, -250.0, 2.0)
-	_bear_engine(pieces, 232.0, -6.0, -187.0, -2.0)
-	for r: Array in [[-227.0, 25.0, 11.0, 7.0], [146.0, 22.5, -2.0, 10.0]]:
-		pieces.append(["glass" if r[0] > 0.0 else "detail", _loft([_ring(r[0] - r[3], r[1], 0.4, r[2] + 0.5, r[2] - 0.5, 2.0, 12), _ring(r[0] - r[3] * 0.6, r[1], 3.5, r[2] + 3.0, r[2] - 3.0, 2.0, 12),
-				_ring(r[0] + r[3] * 0.4, r[1], 4.5, r[2] + 3.5, r[2] - 3.5, 2.0, 12), _ring(r[0] + r[3], r[1], 0.4, r[2] + 0.5, r[2] - 0.5, 2.0, 12)]), BEAR_PALE])
-	return pieces
-
-
-## One engine at this place across and up, its spinner's tip at z = tip. The propellers are apart, in the scene.
-func _bear_engine(pieces: Array, across: float, up: float, tip: float, wing_height: float) -> void:
-	var at := Vector3(across, up, tip)
-	pieces.append(["detail", _turn(at, [[0.0, 0.0], [1.5, 2.8], [5.0, 5.4], [11.0, 7.7], [20.0, 8.8], [22.0, 8.8], [22.0, 8.0], [26.0, 8.0], [26.0, 8.8], [38.0, 8.8], [44.0, 9.4]], 24), BEAR_PALE])
-	# Ring-shaped intake: a bright lip, dark inside, the drive shaft's cover through the middle.
-	pieces.append(["detail", _turn(at, [[43.0, 11.6], [41.2, 12.4], [41.2, 13.0], [43.0, 13.6]], 32), Color("#aab0b5")])
-	pieces.append(["detail", _flipped(_turn(at, [[43.0, 11.6], [62.0, 12.0], [62.0, 8.0]], 32)), Color("#0c0d0f")])
-	# z behind the tip, half width, top and bottom from the engine's middle. It climbs over the wing's front edge.
-	var rise := wing_height - up
-	var cowl := []
-	for r: Array in [[43, 13.6, 13.6, -13.6], [52, 15.2, 15.0, -15.4], [66, 16.3, 16.2, -17.2], [100, 17.2, 17.0, -18.0], [125, 17.5, 18.0, -18.0],
-			[150, 17.0, rise + 12.5, -17.0], [178, 14.5, rise + 12.0, -14.0], [205, 9.0, rise + 9.0, -9.0], [226, 1.0, rise + 3.0, -3.0]]:
-		cowl.append(_ring(tip + r[0], across, r[1], up + r[2], up + r[3], 2.2, 32))
-	pieces.append(["paint_engine", _loft(cowl, false), Color.WHITE])
-	# Oil cooler below, and an exhaust on each side.
-	pieces.append(["detail", _loft([_ring(tip + 68, across, 6.0, up - 13, up - 21.5, 3.0, 16), _ring(tip + 72, across, 7.5, up - 13, up - 22.5, 3.0, 16),
-			_ring(tip + 90, across, 7.0, up - 13, up - 22.0, 2.6, 16), _ring(tip + 104, across, 3.0, up - 14, up - 18.0, 2.0, 16)]), BEAR_FRAME])
-	pieces.append(["detail", _loft([_ring(tip + 67.8, across, 4.8, up - 17.5, up - 20.8, 3.0, 16), _ring(tip + 69, across, 4.8, up - 17.5, up - 20.8, 3.0, 16)]), DARK])
-	for side: float in [-1.0, 1.0]:
-		pieces.append(["detail", _loft([_ring(tip + 128, across + side * 15.5, 0.6, up - 5.0, up - 7.0, 2.0, 14), _ring(tip + 136, across + side * 16.0, 3.6, up - 2.0, up - 10.5, 2.0, 14),
-				_ring(tip + 152, across + side * 16.5, 4.2, up - 2.5, up - 11.5, 2.0, 14)], false), Color("#59585a")])
-		pieces.append(["detail", _loft([_ring(tip + 149, across + side * 16.5, 3.5, up - 3.2, up - 10.8, 2.0, 14), _ring(tip + 150, across + side * 16.5, 3.5, up - 3.2, up - 10.8, 2.0, 14)]), Color("#0c0d0f")])
-
-
-## One propeller of four blades, turning about z towards +y at +x, and the blur its blades trail. The scene mirrors every other one.
-func _tu95_propeller() -> void:
+## The blur that a Tu-95MS propeller's four blades trail, turning about z towards +y at +x. The rest of the aircraft comes from units/.
+func _tu95_propeller_blur() -> void:
 	var trail := StandardMaterial3D.new()
-	for blade in 4:
-		var turn := Basis(Vector3.BACK, TAU * blade / 4.0)
-		# Distance out, width, thickness, degrees from the plane it turns in.
-		var stations := []
-		for r: Array in [[7.0, 3.0, 2.4, 68.0], [12.0, 4.2, 1.9, 62.0], [20.0, 7.0, 1.4, 55.0], [32.0, 7.6, 1.0, 46.0], [43.0, 6.8, 0.7, 40.0], [48.0, 6.0, 0.6, 38.0], [51.0, 4.2, 0.4, 37.0], [52.0, 1.6, 0.2, 37.0]]:
-			var half: Vector3 = Vector3(0, cos(deg_to_rad(r[3])), -sin(deg_to_rad(r[3]))) * r[1] * 0.5
-			stations.append([turn * (Vector3(r[0], 0, 0) + half), turn * (Vector3(r[0], 0, 0) - half), r[2]])
-		var face := turn * Vector3(0, sin(deg_to_rad(50.0)), cos(deg_to_rad(50.0)))
-		_add("detail", _blade(stations.slice(0, 6), face), DARK)
-		_add("detail", _blade(stations.slice(5), face), Color("#b39433"))
-		_add("detail", _blade([[turn * Vector3(5, 1.6, -1.6), turn * Vector3(5, -1.6, 1.6), 3.2], [turn * Vector3(11, 1.4, -1.4), turn * Vector3(11, -1.4, 1.4), 2.6]], face), BEAR_FRAME)
-	_save("tu95_propeller", {"detail": _vertex_paint(0.2, 0.45)}, BEAR_SCALE)
 	const STEPS := 16
 	for blade in 4:
 		for step in STEPS:
@@ -377,14 +82,6 @@ func _tu95_propeller() -> void:
 	trail.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	trail.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_save("tu95_propeller_blur", {"blur": trail}, BEAR_SCALE)
-
-
-## The tail gunner's twin barrels, pointing along -z from their hinge.
-func _tu95_tail_guns() -> void:
-	_add("detail", _turn(Vector3.ZERO, [[-5.0, 0.0], [-4.0, 2.6], [0.0, 4.0], [3.0, 2.6], [4.0, 0.0]], 14), BEAR_FRAME)
-	for gun: float in [-1.6, 1.6]:
-		_add("detail", _turn(Vector3(gun, 0, 0), [[-18.0, 0.0], [-18.0, 0.8], [-15.0, 0.8], [-15.0, 0.6], [-4.0, 0.8]], 10), DARK)
-	_save("tu95_tail_guns", {"detail": _vertex_paint(0.3, 0.45)}, BEAR_SCALE)
 
 
 # --- Missiles. Their tails sit where the scenes' flames start. ---
@@ -782,176 +479,6 @@ func _wings(file: String, root: float, up: float, out: float, chord: float) -> v
 
 # --- Ground targets, standing on the origin and facing -z ---
 
-func _tank() -> void:
-	var green := Color("#59604a")
-	_running_gear(1.4, 0.58, 3.3, 6)
-	_add("detail", _loft([_box_ring(-3.35, 1.7, 1.0, 0.75), _box_ring(-2.2, 1.7, 1.42, 0.45), _box_ring(2.9, 1.7, 1.42, 0.45),
-			_box_ring(3.3, 1.6, 1.3, 0.8)]), green)
-	_add("detail", _loft([_ring(-1.75, 0.0, 0.5, 1.95, 1.42, 2.6, 24), _ring(-1.1, 0.0, 1.25, 2.12, 1.42, 2.6, 24),
-			_ring(0.2, 0.0, 1.3, 2.2, 1.42, 2.6, 24), _ring(1.1, 0.0, 0.95, 2.05, 1.42, 2.6, 24)]), green.lightened(0.05))
-	_add("detail", _turn(Vector3(0, 1.75, 0), [[-6.0, 0.0], [-6.0, 0.075], [-4.2, 0.075], [-4.2, 0.12], [-3.7, 0.12], [-3.7, 0.085], [-1.5, 0.1]], 14), green.darkened(0.2))
-	_add("detail", _dome(Vector3(0.55, 2.15, 0.1), Vector3(0.36, 0.28, 0.36)), green.darkened(0.15))
-	_add("detail", _block(Vector3(-1.2, 1.5, 1.1), Vector3(1.2, 1.85, 1.7)), green.darkened(0.25)) # stowage behind the turret
-	_save("tank", {"detail": _vertex_paint(0.0, 0.9)})
-
-
-## The BMP-2, and Finland's BMP-2MD in its own green.
-func _ifv(file: String, green: Color) -> void:
-	_running_gear(1.27, 0.42, 3.2, 6)
-	_add("detail", _loft([_box_ring(-3.35, 1.5, 1.05, 0.8), _box_ring(-1.3, 1.55, 1.65, 0.5), _box_ring(3.3, 1.55, 1.65, 0.5)]), green)
-	_add("detail", _loft([_ring(-1.0, 0.0, 0.5, 2.0, 1.62, 3.0, 20), _ring(-0.4, 0.0, 0.95, 2.25, 1.62, 3.0, 20),
-			_ring(0.7, 0.0, 0.9, 2.2, 1.62, 3.0, 20)]), green.lightened(0.06))
-	_add("detail", _turn(Vector3(0, 1.95, 0), [[-3.0, 0.0], [-3.0, 0.045], [-0.8, 0.05]], 10), green.darkened(0.3))
-	_add("detail", _block(Vector3(-0.05, 2.15, -0.15), Vector3(0.05, 2.35, 0.15)), DARK)
-	_add("detail", _turn(Vector3(0, 2.4, 0), [[-0.6, 0.0], [-0.6, 0.08], [0.6, 0.08], [0.6, 0.0]], 12), green.darkened(0.2)) # its missile
-	_add("detail", _block(Vector3(-1.2, 0.6, 3.3), Vector3(1.2, 1.55, 3.42)), green.darkened(0.2)) # rear doors
-	_save(file, {"detail": _vertex_paint(0.0, 0.9)})
-
-
-## A Leopard 2 as Norway's 2A4NO, with a flat turret front, or as Sweden's Strv 122, with wedges of armour on it.
-func _leopard(file: String, green: Color, wedges: bool) -> void:
-	_running_gear(1.5, 0.64, 3.75, 7)
-	_add("detail", _loft([_box_ring(-3.85, 1.75, 1.15, 0.85), _box_ring(-2.3, 1.85, 1.68, 0.5), _box_ring(3.3, 1.85, 1.72, 0.5),
-			_box_ring(3.84, 1.75, 1.6, 0.85)]), green)
-	for side: float in [-1.0, 1.0]: # skirts
-		_add("detail", _block(Vector3(side * 1.86 - 0.03, 0.7, -3.4), Vector3(side * 1.86 + 0.03, 1.45, 3.5)), green.darkened(0.12))
-	_add("detail", _loft([_box_ring(-1.95, 1.2, 2.44, 1.72), _box_ring(-1.2, 1.4, 2.5, 1.72), _box_ring(1.7, 1.4, 2.5, 1.72),
-			_box_ring(2.9, 1.25, 2.45, 1.85)]), green.lightened(0.05))
-	if wedges:
-		for side: float in [-1.0, 1.0]:
-			_add("detail", _loft([_box_ring(-3.0, 0.42, 2.18, 2.1, side * 0.68), _box_ring(-1.75, 0.5, 2.6, 1.74, side * 0.76), _box_ring(-1.0, 0.55, 2.6, 1.74, side * 0.88)]), green.darkened(0.25))
-		_add("detail", _block(Vector3(-1.1, 2.5, -0.9), Vector3(1.1, 2.62, 1.2)), green.darkened(0.25))
-	else:
-		_add("detail", _block(Vector3(-0.45, 1.85, -2.25), Vector3(0.45, 2.35, -1.9)), green.darkened(0.15))
-	_barrel(Vector3(0, 2.05, 0), -5.95, -1.8, 0.08, green.darkened(0.2))
-	_barrel(Vector3(0, 2.05, 0), -4.3, -3.7, 0.13, green.darkened(0.2))
-	_add("detail", _dome(Vector3(0.6, 2.5, 0.2), Vector3(0.38, 0.2, 0.38)), green.darkened(0.15))
-	_add("detail", _block(Vector3(0.3, 2.5, -0.75), Vector3(0.65, 2.85 if wedges else 2.72, -0.35)), DARK) # sight
-	_add("detail", _block(Vector3(-1.2, 1.95, 2.9), Vector3(1.2, 2.35, 3.2)), green.darkened(0.3))
-	_save(file, {"detail": _vertex_paint(0.0, 0.9)})
-
-
-## A CV90 with Norway's 30 mm gun or Sweden's 40 mm one, which is longer and in a bigger turret.
-func _cv90(file: String, green: Color, forty: bool) -> void:
-	_running_gear(1.25, 0.53, 3.1, 7)
-	_add("detail", _loft([_box_ring(-3.27, 1.5, 0.95, 0.7), _box_ring(-1.2, 1.55, 1.72, 0.45), _box_ring(3.28, 1.55, 1.8, 0.45)]), green)
-	for side: float in [-1.0, 1.0]:
-		_add("detail", _block(Vector3(side * 1.55 - 0.03, 0.75, -2.7), Vector3(side * 1.55 + 0.03, 1.3, 3.1)), green.darkened(0.15))
-	var wide := 1.1 if forty else 0.95
-	_add("detail", _loft([_box_ring(-1.5, wide * 0.55, 2.2, 1.78), _box_ring(-0.6, wide, 2.5, 1.75), _box_ring(1.3, wide, 2.5, 1.78),
-			_box_ring(1.7, wide * 0.85, 2.4, 1.85)]), green.lightened(0.06))
-	_barrel(Vector3(0, 2.12, 0), -4.1 if forty else -3.4, -1.3, 0.07 if forty else 0.045, green.darkened(0.3))
-	_add("detail", _block(Vector3(0.35, 2.5, -0.5), Vector3(0.7, 2.75, -0.1)), DARK) # sight
-	for side: float in [-1.0, 1.0]: # smoke launchers
-		_add("detail", _block(Vector3(side * wide - 0.08, 2.05, -0.5), Vector3(side * wide + 0.08, 2.3, -0.1)), DARK)
-	_add("detail", _block(Vector3(-0.7, 0.65, 3.28), Vector3(0.7, 1.7, 3.38)), green.darkened(0.2)) # rear door
-	_save(file, {"detail": _vertex_paint(0.0, 0.9)})
-
-
-func _btr82a() -> void:
-	var green := Color("#5c6248")
-	_add("detail", _loft([_box_ring(-3.82, 0.95, 1.2, 0.95), _box_ring(-2.7, 1.2, 1.6, 0.5), _box_ring(-1.9, 1.05, 1.95, 0.5),
-			_box_ring(3.2, 1.05, 1.95, 0.5), _box_ring(3.82, 0.95, 1.5, 0.8)]), green)
-	for side: float in [-1.0, 1.0]: # the hull bulges over the wheels
-		_add("detail", _loft([_box_ring(-3.0, 0.2, 1.35, 1.05, side * 1.15), _box_ring(-2.4, 0.25, 1.5, 1.05, side * 1.2),
-				_box_ring(3.4, 0.25, 1.5, 1.05, side * 1.2)]), green.darkened(0.08))
-	_wheels(1.2, 0.56, 0.35, [-2.65, -1.25, 0.55, 1.95])
-	_add("detail", _loft([_ring(-1.75, 0.0, 0.35, 2.3, 1.95, 3.0, 16), _ring(-1.3, 0.0, 0.7, 2.45, 1.95, 3.0, 16),
-			_ring(-0.3, 0.0, 0.65, 2.4, 1.95, 3.0, 16)]), green.lightened(0.06))
-	_barrel(Vector3(0, 2.55, 0), -3.7, -0.7, 0.045, green.darkened(0.35))
-	_add("detail", _block(Vector3(-0.2, 2.42, -1.2), Vector3(0.2, 2.68, -0.4)), green.darkened(0.2))
-	_add("detail", _block(Vector3(0.3, 2.4, -1.25), Vector3(0.55, 2.75, -0.95)), DARK) # sight
-	_save("btr82a", {"detail": _vertex_paint(0.0, 0.9)})
-
-
-# The turrets of anti-air vehicles are meshes of their own, turning round their origin, with guns and tubes tilted up.
-
-func _tunguska() -> void:
-	var green := Color("#5a6149")
-	_running_gear(1.4, 0.45, 3.75, 6)
-	_add("detail", _loft([_box_ring(-3.95, 1.5, 1.0, 0.75), _box_ring(-2.6, 1.62, 1.55, 0.5), _box_ring(3.7, 1.62, 1.6, 0.5),
-			_box_ring(3.96, 1.55, 1.5, 0.8)]), green)
-	_save("tunguska", {"detail": _vertex_paint(0.0, 0.9)})
-	_add("detail", _loft([_box_ring(-1.5, 0.75, 1.0, 0.05), _box_ring(-0.7, 0.95, 1.55, 0.0), _box_ring(1.4, 0.95, 1.6, 0.0),
-			_box_ring(1.9, 0.8, 1.3, 0.1)]), green.lightened(0.06))
-	_add("detail", _tilted(Vector3(0, 0.85, -1.5), 0.0) * _turn(Vector3.ZERO, [[-0.45, 0.0], [-0.4, 0.3], [-0.15, 0.48], [0.1, 0.5]], 18), green.lightened(0.25)) # tracking radar
-	_add("detail", _tilted(Vector3(0, 2.0, 1.5), 0.15) * _block(Vector3(-0.95, -0.35, -0.1), Vector3(0.95, 0.4, 0.1)), green.darkened(0.25)) # search radar
-	_add("detail", _block(Vector3(-0.12, 1.4, 1.4), Vector3(0.12, 1.9, 1.65)), DARK)
-	for side: float in [-1.0, 1.0]:
-		var gun := _tilted(Vector3(side * 1.25, 0.95, 0.0), 0.2)
-		_add("detail", gun * _block(Vector3(-0.22, -0.25, -0.9), Vector3(0.22, 0.25, 0.9)), green.darkened(0.12))
-		for up: float in [-0.1, 0.1]:
-			_add("detail", gun * _turn(Vector3(0, up, 0), [[-3.3, 0.0], [-3.3, 0.075], [-3.0, 0.075], [-3.0, 0.045], [-0.8, 0.055]], 10), DARK)
-		for tube in 4:
-			var at := Vector3(side * (0.4 + 0.2 * (tube % 2)), -0.35 - 0.2 * (tube / 2), 0.0)
-			_add("detail", gun * _turn(at, [[-1.3, 0.0], [-1.3, 0.09], [1.2, 0.09], [1.2, 0.0]], 10), green.darkened(0.25))
-	_save("tunguska_turret", {"detail": _vertex_paint(0.0, 0.9)})
-
-
-func _pantsir() -> void:
-	var green := Color("#59614a")
-	_add("detail", _block(Vector3(-0.5, 0.75, -4.7), Vector3(0.5, 1.15, 5.2)), DARK) # frame
-	_wheels(1.05, 0.62, 0.42, [-3.6, -1.7, 2.1, 3.6])
-	_add("detail", _loft([_box_ring(-5.2, 1.2, 2.0, 0.75), _box_ring(-5.0, 1.25, 2.95, 0.7), _box_ring(-3.1, 1.25, 3.0, 0.9)]), green) # cab
-	_add("detail", _block(Vector3(-1.1, 2.05, -5.18), Vector3(1.1, 2.7, -5.05)), DARK)
-	for side: float in [-1.0, 1.0]:
-		_add("detail", _block(Vector3(side * 1.25 - 0.02, 2.05, -4.6), Vector3(side * 1.25 + 0.02, 2.65, -3.7)), DARK)
-	_add("detail", _block(Vector3(-1.25, 1.15, -2.95), Vector3(1.25, 2.55, 0.6)), green.darkened(0.06)) # crew cabin
-	_add("detail", _block(Vector3(-1.25, 1.3, 0.6), Vector3(1.25, 1.75, 5.3)), green.darkened(0.12)) # platform
-	_save("pantsir", {"detail": _vertex_paint(0.0, 0.9)})
-	_add("detail", _turn_up(0.0, 0.35, 0.95), green.darkened(0.2))
-	_add("detail", _loft([_box_ring(-1.1, 0.55, 1.4, 0.35), _box_ring(-0.6, 0.75, 1.9, 0.3), _box_ring(1.2, 0.75, 1.9, 0.3)]), green.lightened(0.05))
-	_add("detail", _tilted(Vector3(0, 1.15, -1.1), 0.0) * _turn(Vector3.ZERO, [[-0.35, 0.0], [-0.3, 0.3], [0.0, 0.45]], 16), green.lightened(0.25))
-	_add("detail", _tilted(Vector3(0, 2.4, 0.9), 0.2) * _block(Vector3(-0.8, -0.4, -0.12), Vector3(0.8, 0.45, 0.12)), green.darkened(0.25))
-	for side: float in [-1.0, 1.0]:
-		var arm := _tilted(Vector3(side * 1.05, 1.2, 0.0), 0.3)
-		_add("detail", arm * _block(Vector3(-0.3, -0.2, -0.6), Vector3(0.3, 0.2, 0.7)), green.darkened(0.12))
-		for up: float in [-0.08, 0.08]: # guns, inside of the tubes
-			_add("detail", arm * _turn(Vector3(0, up - 0.1, 0), [[-2.9, 0.0], [-2.9, 0.06], [-0.6, 0.05]], 8), DARK)
-		for tube in 6:
-			var at := Vector3(side * (0.45 + 0.21 * (tube % 2)), -0.22 + 0.21 * (tube / 2), 0.0)
-			_add("detail", arm * _turn(at, [[-1.7, 0.0], [-1.7, 0.1], [1.5, 0.1], [1.5, 0.0]], 10), green.darkened(0.2))
-	_save("pantsir_turret", {"detail": _vertex_paint(0.0, 0.9)})
-
-
-func _tor() -> void:
-	var green := Color("#58604a")
-	_running_gear(1.4, 0.45, 3.55, 6)
-	_add("detail", _loft([_box_ring(-3.75, 1.5, 1.0, 0.75), _box_ring(-2.7, 1.65, 1.6, 0.5), _box_ring(3.5, 1.65, 1.65, 0.5),
-			_box_ring(3.75, 1.55, 1.5, 0.8)]), green)
-	_save("tor", {"detail": _vertex_paint(0.0, 0.9)})
-	_add("detail", _loft([_box_ring(-1.6, 1.25, 1.5, 0.0), _box_ring(-1.2, 1.4, 1.85, 0.0), _box_ring(1.7, 1.4, 1.85, 0.0),
-			_box_ring(2.0, 1.3, 1.6, 0.0)]), green.lightened(0.05))
-	_add("detail", _block(Vector3(-0.6, 1.85, -0.7), Vector3(0.6, 1.95, 1.0)), green.darkened(0.25)) # lids over the missiles
-	_add("detail", _tilted(Vector3(0, 0.95, -1.75), 0.1) * _block(Vector3(-0.8, -0.75, -0.15), Vector3(0.8, 0.85, 0.15)), green.lightened(0.22)) # tracking radar
-	_add("detail", _block(Vector3(-0.15, 1.85, 1.3), Vector3(0.15, 2.8, 1.6)), DARK)
-	_add("detail", _tilted(Vector3(0, 3.0, 1.45), 0.25) * _block(Vector3(-1.1, -0.4, -0.12), Vector3(1.1, 0.45, 0.12)), green.darkened(0.25)) # search radar
-	_save("tor_turret", {"detail": _vertex_paint(0.0, 0.9)})
-
-
-## A NASAMS II launcher set down on its legs: six canisters on a turning frame.
-func _nasams() -> void:
-	var green := Color("#4c5641")
-	_add("detail", _block(Vector3(-1.15, 0.45, -3.0), Vector3(1.15, 0.75, 3.0)), green.darkened(0.15))
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-2.7, 2.7]:
-			_add("detail", _block(Vector3(x * 1.35 - 0.12, 0.0, z - 0.12), Vector3(x * 1.35 + 0.12, 0.85, z + 0.12)), DARK)
-			_add("detail", _block(Vector3(x * 1.35 - 0.3, 0.0, z - 0.3), Vector3(x * 1.35 + 0.3, 0.08, z + 0.3)), DARK)
-	_add("detail", _block(Vector3(-0.9, 0.75, 1.9), Vector3(0.9, 1.5, 2.9)), green) # generator
-	_save("nasams", {"detail": _vertex_paint(0.0, 0.9)})
-	_add("detail", _turn_up(0.0, 0.25, 0.8), DARK)
-	for side: float in [-1.0, 1.0]:
-		_add("detail", _block(Vector3(side * 0.7 - 0.08, 0.2, -0.3), Vector3(side * 0.7 + 0.08, 1.2, 0.5)), green.darkened(0.2))
-	var rack := _tilted(Vector3(0, 1.45, 0.2), 0.52)
-	for column in 3:
-		for row in 2:
-			var at := Vector3((column - 1) * 0.62, row * 0.62 - 0.1, 0.0)
-			_add("detail", rack * _block(at + Vector3(-0.28, -0.28, -2.0), at + Vector3(0.28, 0.28, 1.9)), green.lightened(0.04))
-			_add("detail", rack * _block(at + Vector3(-0.23, -0.23, -2.03), at + Vector3(0.23, 0.23, -1.98)), green.darkened(0.35))
-	for z: float in [-1.2, 1.1]:
-		_add("detail", rack * _block(Vector3(-0.97, -0.44, z - 0.06), Vector3(0.97, 0.86, z + 0.06)), green.darkened(0.25))
-	_save("nasams_turret", {"detail": _vertex_paint(0.0, 0.9)})
-
 
 ## The missile that every anti-air vehicle fires. Its middle is the origin.
 func _sam() -> void:
@@ -965,42 +492,6 @@ func _sam() -> void:
 ## Raised at the front by this many radians and moved there.
 func _tilted(at: Vector3, up: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.RIGHT, up), at)
-
-
-## A round base standing between two heights.
-func _turn_up(low: float, high: float, radius: float) -> PackedVector3Array:
-	return Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO) \
-			* _turn(Vector3.ZERO, [[-high, 0.0], [-high, radius], [-low, radius], [-low, 0.0]], 20)
-
-
-func _barrel(at: Vector3, front: float, back: float, radius: float, colour: Color) -> void:
-	_add("detail", _turn(at, [[front, 0.0], [front, radius], [back, radius], [back, 0.0]], 12), colour)
-
-
-## Tyres on both sides, standing on the ground, at these places along the vehicle. x is the middle of a tyre.
-func _wheels(x: float, radius: float, width: float, places: Array) -> void:
-	_pair(func() -> Array:
-		var pieces := []
-		for z: float in places:
-			var across := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, radius, z))
-			var half := width * 0.5
-			pieces.append(["detail", across * _turn(Vector3.ZERO, [[-half, 0.0], [-half, radius * 0.85], [-half * 0.6, radius],
-					[half * 0.6, radius], [half, radius * 0.85], [half, 0.0]], 18), Color("#232322")])
-			pieces.append(["detail", across * _turn(Vector3.ZERO, [[-half - 0.02, 0.0], [-half - 0.02, radius * 0.5], [half + 0.02, radius * 0.5],
-					[half + 0.02, 0.0]], 12), Color("#4c4f41")])
-		return pieces)
-
-
-## Tracks and road wheels on both sides. x is the middle of a track, and long is half its length.
-func _running_gear(x: float, width: float, long: float, wheels: int) -> void:
-	_pair(func() -> Array:
-		var pieces := [["detail", _loft([_box_ring(-long, width * 0.5, 0.9, 0.5, x), _box_ring(-long + 0.55, width * 0.5, 0.95, 0.0, x),
-				_box_ring(long - 0.6, width * 0.5, 0.95, 0.0, x), _box_ring(long, width * 0.5, 0.9, 0.45, x)]), Color("#2b2a27")]]
-		for i in wheels:
-			var wheel := _turn(Vector3.ZERO, [[-0.04, 0.0], [-0.04, 0.33], [0.04, 0.33], [0.04, 0.0]], 14)
-			var place := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x + width * 0.5, 0.36, lerpf(-long + 0.85, long - 0.9, i / (wheels - 1.0))))
-			pieces.append(["detail", place * wheel, Color("#4c4f41")])
-		return pieces)
 
 
 ## Buildings reach 4 m into the ground, for sites that are not quite level.
@@ -1418,17 +909,6 @@ func _block(low: Vector3, high: Vector3) -> PackedVector3Array:
 	return _loft(rings)
 
 
-## The flat body's outline: bulging in the middle and sharp at the sides.
-func _lens(r: Array) -> PackedVector3Array:
-	var ring := PackedVector3Array()
-	for side in 2:
-		for i in 16:
-			var part := cos(PI * i / 16.0) * (1.0 if side == 0 else -1.0)
-			var height: float = (r[3] if side == 0 else r[4]) - r[2]
-			ring.append(Vector3(part * r[1], r[2] + height * (1.0 - pow(absf(part), 2.4)), r[0]))
-	return ring
-
-
 ## Skin over rings with equal numbers of points.
 func _loft(rings: Array, capped := true, inside_out := false) -> PackedVector3Array:
 	var faces := PackedVector3Array()
@@ -1457,20 +937,6 @@ func _turn(centre: Vector3, profile: Array, points: int) -> PackedVector3Array:
 	for p: Array in profile:
 		rings.append(_ring(centre.z + p[0], centre.x, p[1], centre.y + p[1], centre.y - p[1], 2.0, points))
 	return _loft(rings, false)
-
-
-## Half a ball flattened to these half sizes, standing on its flat side. A negative height hangs down.
-func _dome(at: Vector3, size: Vector3) -> PackedVector3Array:
-	var rings := []
-	for k in range(-6, 7):
-		var part := sin(PI * k / 12.0) * 0.999
-		var ring := PackedVector3Array()
-		for i in 12:
-			var angle := PI * i / 11.0
-			ring.append(at + Vector3(cos(angle), sin(angle), 0.0) * sqrt(1.0 - part * part) * size + Vector3(0, 0, part * size.z))
-		rings.append(ring)
-	var faces := _loft(rings)
-	return faces if size.y > 0.0 else _flipped(faces)
 
 
 ## A wing or fin through stations of leading edge, trailing edge and thickness, given from root to tip.
@@ -1520,15 +986,8 @@ func _pair(half: Callable) -> void:
 		_add(piece[0], _flipped(other), piece[2])
 
 
-## Adds triangles to a surface, smoothing edges of less than about 40 degrees. "paint_wing" and "paint_engine" are paint
-## too, but _bear_uv() places them apart.
+## Adds triangles to a surface, smoothing edges of less than about 40 degrees.
 func _add(surface: String, faces: PackedVector3Array, colour := Color.WHITE) -> void:
-	var petals := surface == "petals"
-	if petals:
-		surface = "detail"
-	var part := surface
-	if surface.begins_with("paint"):
-		surface = "paint"
 	var into: Dictionary = _surfaces.get_or_add(surface, {"points": PackedVector3Array(), "normals": PackedVector3Array(),
 			"colours": PackedColorArray(), "uvs": PackedVector2Array()})
 	var around := {}
@@ -1542,9 +1001,6 @@ func _add(surface: String, faces: PackedVector3Array, colour := Color.WHITE) -> 
 		if flat[f].length() < 1e-9:
 			continue
 		var facing := flat[f].normalized()
-		var shade := colour
-		if petals:
-			shade = Color("#26282b") if (f / 2) % 2 == 0 else Color("#3a3c40")
 		for k in [0, 2, 1]: # Godot's front faces run clockwise
 			var corner := faces[f * 3 + k]
 			var normal := Vector3.ZERO
@@ -1553,35 +1009,7 @@ func _add(surface: String, faces: PackedVector3Array, colour := Color.WHITE) -> 
 					normal += other
 			into.points.append(corner)
 			into.normals.append(normal.normalized())
-			into.colours.append(shade)
-			into.uvs.append(_uv.call(corner, facing, part))
-
-
-## Where a point of the MiG-29 lies on its 2048 x 2048 paint, at 92 pixels for each drawing unit: seen from above at
-## the top, half of it from below in the middle, and from the side at the bottom.
-func _mig_uv(point: Vector3, facing: Vector3, _part: String) -> Vector2:
-	var across := 1931.4 - point.y * 92.0
-	if facing.y > 0.5:
-		across = 550.0 + point.x * 92.0
-	elif facing.y < -0.5:
-		across = 1104.0 + absf(point.x) * 92.0
-	return Vector2(920.0 + point.z * 92.0, across) / 2048.0
-
-
-## Where a point of the Tu-95MS lies on its paint, which is 960 x 1280 drawing units: half of it from above at the top, half
-## from below in the middle, then its side, and at the bottom the sides of the inner and the outer engines.
-func _bear_uv(point: Vector3, facing: Vector3, part: String) -> Vector2:
-	var across := 1150.0 - point.y
-	var limit := 0.5
-	if part == "paint_wing":
-		limit = 0.0 if absf(facing.x) < 0.7 else 1.0 # wings have no side, and the fin has nothing else
-	elif part == "paint_engine":
-		across = (1206.0 if absf(point.x) < 176.0 else 1249.0) - point.y
-	if facing.y > limit:
-		across = absf(point.x)
-	elif facing.y < -limit:
-		across = 480.0 + absf(point.x)
-	return Vector2((440.0 + point.z) / 960.0, across / 1280.0)
+			into.colours.append(colour)
 
 
 ## Worn paint in the colours of the corners. The pattern is the F-16AM's and is laid on from all sides, drawn out along the body
@@ -1698,7 +1126,7 @@ func _save(file: String, materials: Dictionary, size := 1.0) -> void:
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in data.points.size():
 			tool.set_normal(data.normals[i])
-			if surface in ["paint", "stencil"]:
+			if surface == "stencil":
 				tool.set_uv(data.uvs[i])
 			if surface in ["detail", "stencil", "blur", "concrete", "metal"]:
 				tool.set_color(data.colours[i])

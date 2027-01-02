@@ -198,9 +198,11 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   Pyrolux Lite add-on (`addons/pyrolux_fx`, MIT, github.com/kai777123/godot-4-free-fire-vfx, commit 2576f34).
 - Destroyed vehicles smoke for 20 seconds (`SMOKE_TIME` in `src/combat/ground_target.gd`), buildings for good.
 - Sounds: engine, afterburner, both guns and explosions in `assets/sounds`, synthesised by `tools/sounds/design.py`.
-- Models: the MiG-29, Tu-95MS, weapons, pod, racks and ground targets (`assets/models`) are built by `tools/models/build.gd`, from sizes measured on
-  drawings and photos on Wikimedia Commons. The BTR-82A, BMP-2MD, anti-air, Leopard, CV90 and NASAMS models were instead shaped from published
-  sizes and general knowledge of their looks. The MiG-29's paint is `mig29.svg` and the Tu-95MS's is `tu95.svg`.
+- Models: the weapons, pod, racks and buildings (`assets/models`) are built by `tools/models/build.gd`, from sizes measured on
+  drawings and photos on Wikimedia Commons.
+- Vehicles, the MiG-29 and the Tu-95MS are made with Blender scripts in `tools/models/units` (`make.py` does it all): bevelled shapes, painted
+  textures of colour, relief, roughness, metal and shade (`assets/models/units`), and four levels of detail. What they are based on is in
+  `SOURCES.md` there. The MiG-29's paint starts from `mig29.svg` and the Tu-95MS's from `tu95.svg`.
   The weapons wear the F-16AM's repeating worn paint. Their stencils (`stencils.png`, by `tools/models/paint_stencils.py`) are in words of our own.
   - The Tu-95MS's eight propellers turn in pairs against each other (`src/aircraft/propellers.gd`), at 3.5 turns a second
     instead of the real 12.5, which would seem to turn backwards at 60 frames a second. Shot down, they run to a stop.

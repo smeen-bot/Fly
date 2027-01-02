@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2880" height="3840" viewBox="0 0 960 1280">
-<!-- Tu-95MS paint, made by hand for this game. Layout: _bear_uv() in tools/models/build.gd. Greys: those of mig29.svg, plainer and with darker, sooty undersides. -->
+<!-- Tu-95MS paint, made by hand for this game. Layout: spots() in tools/models/units/paint_air.py. Greys: those of mig29.svg, plainer and with darker, sooty undersides. -->
 <rect width="960" height="1280" fill="#7f8791"/>
 <g transform="translate(440 0)">
 <polygon points="-200,26 -136,120 -5,298 108,475 112.8,475 3.5,298 -122.3,120 -184.1,26" fill="#a3a9b0"/>

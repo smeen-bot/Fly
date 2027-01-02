@@ -56,8 +56,8 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     prepares them and `tools/maps/build.gd` packs them. Sources and licences: `assets/maps/CREDITS.md`.
   - Sola (`Airbase.strips()`): runways 10/28 (2448 x 45 m) and 18/36 (2704 x 60 m) where they really are, all at one height. The taxiway, apron
     and buildings are made up, not Sola's own.
-  - Buildings (`src/world/city.gd`) are plain houses and blocks. Their outlines are real, their colours made up, and their heights estimated
-    from the number of floors or the kind of building. Nothing collides with them.
+  - Buildings (`src/world/city.gd`) are houses with tiled roofs, eaves and chimneys, barns, blocks with parapets, and steel halls. Their outlines are real, the rest made up,
+    and their heights estimated from the number of floors or the kind of building. `city.gdshader` draws windows with depth, doors, boards and weather. Nothing collides with them.
   - The targets (`src/game/ground_targets.tscn`) stand on open fields east of the city.
 - Mouse aim: the mouse moves an aim circle, and the Instructor (`src/flight/instructor.gd`) flies the nose to it.
   It works like the F-16's flight computer: it holds 11.5 g and 25 degrees angle of attack, for the keyboard too.
@@ -173,9 +173,13 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     lost gear, no change in trim. The MiG-29s never use either.
 - Airbase (`src/world/airbase.gd`): Sola's two runways, with a taxiway and an apron beside 10/28. The terrain is levelled around them. Flying into a building destroys the jet, except the open shelters, which can be taxied into.
   - Around the apron: four hardened shelters, a maintenance hangar, a fire station, a squadron building, the control tower, a fuel
-    depot, a radar dome, blast walls and floodlight masts. Two windsocks by the runway. Built by `tools/models/build.gd`.
+    depot, a radar dome, blast walls and floodlight masts. Two windsocks by the runway. Built by `tools/models/build_airbase.gd`.
+  - All of them, and the clutter, wear one material (`src/world/building.tres`): eight painted surfaces (`tools/textures/paint_buildings.py`) with relief that
+    has real depth near the eye (parallax occlusion mapping), dirt that runs down and splashes up, and paint worn off at the edges.
+  - Clutter (`src/world/clutter.gd`, `Airbase.CLUTTER`): containers, carts, drums, cars, a fence and so on, clear of the lines jets taxi along. Nothing collides with it.
+    Numbers, signs, oil and tyre marks are decals painted by `tools/textures/paint_decals.py`.
   - The pavement (`src/world/pavement.gdshader`) wears photo scans of asphalt and concrete (`assets/textures/airbase`, CC0), with
-    rubber where jets touch down and worn paint. They are looks only: grip is the same everywhere.
+    rubber where jets touch down, worn paint, cracks, oil and damp, and stones and joints with real depth near the eye. They are looks only: grip is the same everywhere.
   - The wheels carry the jet with the gear fully down, and on grass only below 30 km/h: faster, the gear breaks off. The mouse or Q and E steer. Ctrl brakes once
     the throttle is at zero. The gear cannot be raised while standing on it.
   - The whole F-16AM can touch the ground (`_touch_ground()` in `src/flight/flight_model.gd`): about 50 points on its outline, with what hangs
@@ -198,7 +202,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
   Pyrolux Lite add-on (`addons/pyrolux_fx`, MIT, github.com/kai777123/godot-4-free-fire-vfx, commit 2576f34).
 - Destroyed vehicles smoke for 20 seconds (`SMOKE_TIME` in `src/combat/ground_target.gd`), buildings for good.
 - Sounds: engine, afterburner, both guns and explosions in `assets/sounds`, synthesised by `tools/sounds/design.py`.
-- Models: the weapons, pod, racks and buildings (`assets/models`) are built by `tools/models/build.gd`, from sizes measured on
+- Models: the weapons, pod and racks (`assets/models`) are built by `tools/models/build.gd`, from sizes measured on
   drawings and photos on Wikimedia Commons.
 - Vehicles, the MiG-29 and the Tu-95MS are made with Blender scripts in `tools/models/units` (`make.py` does it all): bevelled shapes, painted
   textures of colour, relief, roughness, metal and shade (`assets/models/units`), and four levels of detail. What they are based on is in
@@ -267,6 +271,8 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
     between the yellow lines, grass included, and after 20 s everything is refilled and repaired at once. Enemies stay 3 km away.
     Land coming down the valley: from the other end a hill stands in a normal glide path. In simulation the F-16 stops after 480 m with chute and brakes, and
     lifts off after 510 m with everything loaded.
+  - The road through each row (`src/world/road.gd`) has snow poles, guard rails by drops and water, a power line, hay bales, mailboxes and signs beside it
+    (`src/world/roadside.gd`). On the Stavanger map only road 510, where Hold the Line is fought, is a real road surface. The others are colour on the ground.
   - Only enemies and the strip in the row the jet is in get an icon or an arrow (Andrew, 2026-12-31). What the pod looks at keeps its brackets in any row.
   - Esc opens the pause menu that every mode has (`src/game/sortie.gd`). The jet has the chosen loadout.
   - Without enemies: a switch in the settings, and in the pause menu, where it starts the flight again. Kept until the game is closed.

@@ -59,10 +59,11 @@ const KERB := 0.15
 const START := 60.0
 
 const ASPHALT := Color("#45484d")
-const CONCRETE := Color("#7f8285")
+const CONCRETE := Color("#8e8d87")
 const PAINT := Color("#d9dcdc")
 const YELLOW := Color("#c99a26")
 const PAVEMENT := preload("res://src/world/pavement.gdshader")
+const LIGHT := preload("res://src/world/runway_light.gdshader")
 const TEXTURES := "res://assets/textures/airbase/"
 const MODELS := "res://assets/models/"
 ## What stands round the apron and by the runway, built by tools/models/build.gd: model, x and z in the airbase's own frame,
@@ -78,6 +79,30 @@ const BUILDINGS := [
 	["floodlight_mast", -344.0, 246.0, -60.0], ["floodlight_mast", -200.0, 253.0, 0.0], ["floodlight_mast", -200.0, -253.0, 180.0],
 	["windsock", -60.0, 1130.0, 60.0], ["windsock", -60.0, -1130.0, 60.0],
 ]
+## The service road behind the buildings, with its car park and the way to the gate and the apron. Only to look at: no jet fits there.
+const SERVICE: Array[Rect2] = [Rect2(-412.0, -300.0, 7.0, 620.0), Rect2(-505.0, 86.0, 93.0, 8.0), Rect2(-405.0, 86.0, 63.5, 8.0), Rect2(-405.0, 160.0, 24.0, 54.0)]
+## The fence round the base, as x and z. It is open at the gate.
+const FENCE: Array[Array] = [
+	[Vector2(-176, -330), Vector2(-500, -330), Vector2(-500, 84)], [Vector2(-500, 96), Vector2(-500, 345), Vector2(-176, 345)]]
+## Smaller things round the apron, by their kind in Clutter: x, z and degrees. Clear of the yellow lines that jets follow.
+const CLUTTER := {
+	"container": [[-430, -262, 2], [-430, -259.2, 1], [-430, -256.4, 0], [-430, -246, 3], [-441, -262, 0], [-441, -259.2, 92], [-452, -240, 45], [-398, -60, 90],
+		[-396, 55, 0], [-396, 58, 1], [-372, 148, 0]],
+	"skip": [[-398, 20, 0], [-366, 140, 90]], "cable_drum": [[-424, -240, 20], [-424, -237.5, 60], [-426, -235, 0]],
+	"crates": [[-336, -18, 5], [-336, 10, 80], [-436, -240, 0], [-436, -236, 10], [-336, -174, 0], [-420, -262, 0]],
+	"drums": [[-336, -138, 0], [-337, -52, 90], [-262, -258, 0], [-259, -258, 0], [-337, 71, 90], [-444, -240, 30]],
+	"extinguisher": [[-338.5, -204, -90], [-338.5, -144, -90], [-338.5, -84, -90], [-338.5, -24, -90], [-338.5, 14.5, -90], [-338.5, 65.5, -90], [-252, -258, 180]],
+	"power_cart": [[-334, -165, 60], [-334, -46, 100], [-333, 12, 80], [-333, 8, 84], [-333, 4, 90]],
+	"work_stand": [[-335, 68, 200], [-335, -141, 90]], "tow_bar": [[-333, 73, 90], [-333, 75, 92], [-334, -106, 10]],
+	"chocks": [[-322, -153, 90], [-322, -33, 90], [-336, -48, 40], [-336, 16, 70], [-322, 42, 90]],
+	"barrier": [[-496, 82, 90], [-490, 99, 90], [-482, 84, 90], [-262, -254, 90], [-217, -254, 90], [-217, -257.2, 90], [-262, -250.6, 90], [-340, 84, 0], [-340, 96, 0]],
+	"cone": [[-338, 78, 0], [-335, 79.5, 0], [-332, 80, 0], [-329, 79.5, 0], [-326, 78, 0], [-338, 99, 0], [-334, 99, 0]],
+	"van": [[-384, 196, 90], [-384, 110, 2], [-366, 78, 90], [-409.5, -120, 0]],
+	"truck_fuel": [[-225, -244, 90], [-213, -244, 90]], "truck_cargo": [[-384, -232, 0], [-388, -232, 0], [-407.3, 40, 180], [-452, -262, 90]],
+	"flagpole": [[-338.5, 212, 0], [-494, 100, 0]],
+}
+## Stands by the ways onto the runway, turned to whoever taxies there, by what is written on them.
+const SIGNS := {"runway": -64.5, "taxi": -132.0}
 ## Bars of a seven-segment digit, in units of its half-width and half-height: x, y (up), width, height.
 const BARS := {
 	"top": Rect2(-1.0, 0.8, 2.0, 0.2), "middle": Rect2(-1.0, -0.1, 2.0, 0.2), "bottom": Rect2(-1.0, -1.0, 2.0, 0.2),
@@ -167,6 +192,8 @@ func _ready() -> void:
 		_add_pavement(place)
 		_add_lights(place)
 	_add_buildings()
+	_add_clutter()
+	_add_marks()
 
 
 func _add_pavement(place: Node3D) -> void:
@@ -182,6 +209,10 @@ func _add_pavement(place: Node3D) -> void:
 	_paint_runway_end(-1.0, _strip.numbers[1])
 	if _strip.paved.size() > 1:
 		_paint_taxi_lines()
+		for piece in SERVICE:
+			_paint(piece, Color.TRANSPARENT, -0.02)
+		for space in 19: # the car park
+			_paint(Rect2(-388.0, 160.0 + space * 3.0 - 0.06, 5.0, 0.12), PAINT)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = _surface.commit()
 	mesh.material_override = _pavement_material()
@@ -196,6 +227,8 @@ func _pavement_material() -> ShaderMaterial:
 	for surface: String in ["asphalt", "concrete"]:
 		for map: String in ["color", "normal", "roughness"]:
 			material.set_shader_parameter("%s_%s" % [surface, map], load(TEXTURES + "%s_%s.jpg" % [surface, map]))
+		material.set_shader_parameter(surface + "_height", load("res://assets/textures/buildings/%s_height.png" % surface))
+	material.set_shader_parameter("wear", load("res://assets/textures/buildings/wear.png"))
 	material.set_shader_parameter("asphalt_tint", ASPHALT)
 	material.set_shader_parameter("concrete_tint", CONCRETE)
 	var pieces := PackedVector4Array()
@@ -284,13 +317,19 @@ func _scatter_lights(place: Node3D, all: Array[Vector3], colour: Color) -> void:
 	var spots := all.filter(func(spot: Vector3) -> bool:
 		var at := _strip.frame() * spot
 		return not others.any(func(strip: Strip) -> bool: return strip.is_paved(at.x, at.z)))
+	var stands: Array[Transform3D] = []
+	for spot: Vector3 in spots:
+		stands.append(Transform3D(Basis.IDENTITY, spot - Vector3.UP * 0.4))
+	Clutter.scatter(place, "runway_light", stands, 250.0)
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.3
 	bulb.height = 0.6
 	bulb.radial_segments = 8
 	bulb.rings = 4
-	bulb.material = _material(colour)
-	bulb.material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var look := ShaderMaterial.new()
+	look.shader = LIGHT
+	look.set_shader_parameter("colour", colour)
+	bulb.material = look
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = bulb
@@ -310,6 +349,85 @@ func _add_buildings() -> void:
 		node.position = Vector3(building[1], 0.0, building[2])
 		node.rotation_degrees.y = building[3]
 		add_child(node)
+
+
+func _add_clutter() -> void:
+	for kind: String in CLUTTER:
+		var places: Array[Transform3D] = []
+		for thing: Array in CLUTTER[kind]:
+			places.append(_standing(thing[0], thing[1], thing[2]))
+		if kind == "container": # some stand on others
+			places.append_array([places[0].translated(Vector3.UP * 2.59), places[1].translated(Vector3.UP * 2.59), places[8].translated(Vector3.UP * 2.59)])
+		Clutter.scatter(self, kind, places, 2500.0 if kind in ["container", "flagpole", "truck_fuel", "truck_cargo"] else 900.0)
+	var cars: Array[Transform3D] = []
+	for space in 18:
+		if hash(space) % 3 > 0:
+			cars.append(_standing(-385.4, 161.5 + space * 3.0, 90.0 if hash(space) % 5 > 0 else -90.0))
+	Clutter.scatter(self, "car", cars, 900.0)
+	var lamps: Array[Transform3D] = []
+	for z in range(-280, 320, 40):
+		lamps.append(_standing(-413.0, z, -90.0))
+	Clutter.scatter(self, "lamp_post", lamps, 1200.0)
+	var panels: Array[Transform3D] = []
+	var posts: Array[Transform3D] = []
+	for corners in FENCE:
+		var line := PackedVector2Array(corners)
+		for i in line.size() - 1:
+			var way := line[i].direction_to(line[i + 1])
+			var turned := Basis(Vector3.UP, -way.angle()) # a panel reaches 3 m along its x
+			for step in int(line[i].distance_to(line[i + 1]) / 3.0) + 1:
+				var at := line[i] + way * step * 3.0
+				posts.append(Transform3D(turned, Vector3(at.x, -KERB, at.y)))
+				if step < int(line[i].distance_to(line[i + 1]) / 3.0):
+					panels.append(posts[-1])
+	Clutter.scatter(self, "fence", panels, 700.0)
+	Clutter.scatter(self, "fence_post", posts, 700.0)
+
+
+## On the pavement or beside it, turned this many degrees.
+func _standing(x: float, z: float, degrees: float) -> Transform3D:
+	var paved := strips()[0].paved.any(func(piece: Rect2) -> bool: return piece.has_point(Vector2(x, z))) \
+			or SERVICE.any(func(piece: Rect2) -> bool: return piece.has_point(Vector2(x, z)))
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(degrees)), Vector3(x, 0.0 if paved else -KERB, z))
+
+
+## Numbers and signs on the walls, and what jets and carts leave on the ground.
+func _add_marks() -> void:
+	var number := 21
+	for building: Array in BUILDINGS:
+		var front := Transform3D(Basis(Vector3.UP, deg_to_rad(building[3])), Vector3(building[1], 0.0, building[2]))
+		var ground := func(x: float, z: float, degrees: float) -> Transform3D:
+			return front * Transform3D(Basis(Vector3.UP, deg_to_rad(degrees)), Vector3(x, 0.0, z))
+		match building[0]:
+			"shelter", "shelter_open":
+				Clutter.mark(self, "shelter_%d" % number, Clutter.on_wall(front, Vector3(0.0, 9.1, 0.0)), Vector2(2.4, 1.8), 700.0, 3.0)
+				Clutter.mark(self, "shelter_%d" % number, ground.call(5.0, -14.0, 180.0), Vector2(4.0, 3.0), 500.0)
+				Clutter.mark(self, "stripes", ground.call(0.0, -1.6, 0.0), Vector2(18.0, 0.6), 400.0)
+				Clutter.mark(self, "oil_%d" % (1 + number % 2), ground.call(0.8, -19.0, number * 77.0), Vector2(4.0, 4.0), 300.0)
+				Clutter.mark(self, "oil_%d" % (1 + (number + 1) % 2), ground.call(-3.0, -11.0, number * 40.0), Vector2(2.2, 2.2), 200.0)
+				Clutter.mark(self, "no_smoking", Clutter.on_wall(front, Vector3(-9.6, 2.2, 0.0)), Vector2(1.2, 0.6), 200.0, 3.0)
+				number += 1
+			"maintenance_hangar":
+				Clutter.mark(self, "station", Clutter.on_wall(front, Vector3(0.0, 14.2, 0.6)), Vector2(18.0, 1.7), 1200.0, 1.0)
+				Clutter.mark(self, "stripes", ground.call(-12.0, -1.3, 0.0), Vector2(24.0, 0.8), 400.0)
+				Clutter.mark(self, "stripes", ground.call(12.0, -1.3, 0.0), Vector2(24.0, 0.8), 400.0)
+				for i in 5:
+					Clutter.mark(self, "oil_%d" % (1 + i % 2), ground.call(-16.0 + i * 8.3, -8.0 - i * 5 % 9, i * 70.0), Vector2.ONE * (2.0 + i % 3), 250.0)
+			"fire_station":
+				Clutter.mark(self, "fire_station", Clutter.on_wall(front, Vector3(-3.5, 6.05, 0.0)), Vector2(7.5, 0.7), 500.0, 0.6)
+			"fuel_depot":
+				for x: float in [-14.0, 0.0, 14.0]:
+					Clutter.mark(self, "oil_1", ground.call(x, -18.0, x * 9.0), Vector2(5.0, 5.0), 300.0)
+	# Where jets turn off the taxiway, and where they swing round on the apron.
+	for spot: Array in [[-155.0, -95.0, 0.0], [-155.0, 40.0, 0.0], [-205.0, -140.0, 90.0], [-240.0, 20.0, 200.0], [-300.0, 70.0, 250.0], [-210.0, 150.0, 30.0], [-280.0, 160.0, 120.0]]:
+		Clutter.mark(self, "tyres", _standing(spot[0], spot[1], spot[2]), Vector2(20.0, 20.0), 500.0)
+	var stands: Array[Transform3D] = []
+	for piece: Rect2 in strips()[0].paved.slice(3):
+		for what: String in SIGNS:
+			var stand := _standing(SIGNS[what], piece.end.y + 3.0 if piece.position.y < 0.0 else piece.position.y - 3.0, 90.0) # its front faces the taxiway
+			stands.append(stand)
+			Clutter.mark(self, what, Clutter.on_wall(stand, Vector3(0.0, 0.65, -0.12)), Vector2(2.16, 0.78), 250.0, 0.1)
+	Clutter.scatter(self, "taxi_sign", stands, 600.0)
 
 
 func _material(colour: Color) -> StandardMaterial3D:

@@ -116,16 +116,8 @@ func height_at(x: float, z: float) -> float:
 	return maxf(here, 0.0)
 
 
-## The most that the drawn ground can be high at a point: Terrain3D splits some squares along the other diagonal than height_at().
 func highest_drawn_at(x: float, z: float) -> float:
-	var u := fposmod(x - START.x, GRID)
-	var v := fposmod(z - START.y, GRID)
-	var first := height_at(x - u, z - v)
-	var last := height_at(x - u + GRID, z - v + GRID)
-	var side := height_at(x - u + GRID, z - v) if u > v else height_at(x - u, z - v + GRID)
-	u /= GRID
-	v /= GRID
-	return maxf(height_at(x, z), first + (side - first) * maxf(u, v) + (last - side) * minf(u, v))
+	return _highest_drawn(x, z, GRID, START)
 
 
 ## The height at a point of the copy this many periods along and across, or of the next copy if it is just past the end.
@@ -267,7 +259,7 @@ func _add_city() -> void:
 		var city := City.new()
 		city.name = "City%d" % (row + 1)
 		add_child(city)
-		city.raise(self, buildings)
+		city.raise(self, buildings, true)
 		for node: MultiMeshInstance3D in city.get_children():
 			node.visibility_range_end = TOWN_SEEN
 			for by in copies(row, TOWN_SEEN):
@@ -276,3 +268,29 @@ func _add_city() -> void:
 					var copy: MultiMeshInstance3D = node.duplicate()
 					copy.position = by
 					city.add_child(copy)
+
+
+## The road through each row, and what stands beside it. All of it is the same from the start of every row, so that it stays the same over a jump.
+func _add_roads() -> void:
+	var taken := func(x: float, z: float) -> bool: return _strip.is_paved(x, z)
+	for row in ROWS:
+		var line := road(row)
+		var end := line.size() - 1
+		while line[end - 1].x > START.x + PERIOD.x: # back to where the next row starts
+			end -= 1
+		var points := Road.along(line.slice(0, end + 1), 12)
+		var nodes: Array[GeometryInstance3D] = []
+		nodes.append_array(Road.meshes(points, highest_drawn_at, taken))
+		var beside := Roadside.along(self, points)
+		for kind: String in beside:
+			nodes.append_array(Clutter.scatter(self, kind, beside[kind], Roadside.SEEN[kind]))
+		for node in nodes:
+			if node.get_parent() == null:
+				add_child(node)
+			var middle := node.position + node.get_aabb().get_center()
+			for by in copies(row, Road.SEEN):
+				by.z -= row * PERIOD.y
+				if by != Vector3.ZERO and is_in_reach(by + middle, node.get_aabb().size.length() * 0.5, Road.SEEN):
+					var copy: GeometryInstance3D = node.duplicate()
+					copy.position += by
+					add_child(copy)

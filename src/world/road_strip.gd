@@ -15,9 +15,6 @@ const CREW_ASIDE := 22.0
 ## Where the trucks stand: x and z.
 const FUEL_TRUCK := Vector2(17.5, -14.0)
 const AMMUNITION_TRUCK := Vector2(17.5, 12.0)
-const GREEN := Color("#3f4a37")
-const ORANGE := Color("#e8601c")
-const TYRE := Color("#17181a")
 
 
 func _ready() -> void:
@@ -55,9 +52,7 @@ func place(on: Strip) -> void:
 			ends.append(Vector3(-10.0 + i * 2.5, 0.4, end * (_end + 2.0)))
 	_scatter_lights(self, white, Color("#fff3cf"))
 	_scatter_lights(self, ends, Color("#4dff88"))
-	_add_cones()
-	_add_truck(FUEL_TRUCK, true)
-	_add_truck(AMMUNITION_TRUCK, false)
+	_add_depot()
 
 
 ## True while something at this point is where the crew works. The point is on the map.
@@ -66,56 +61,20 @@ func is_with_crew(at: Vector3) -> bool:
 	return absf(local.y) < CREW_REACH and absf(local.x) < CREW_ASIDE
 
 
-func _add_cones() -> void:
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.04
-	cone.bottom_radius = 0.22
-	cone.height = 0.75
-	cone.radial_segments = 8
-	cone.material = _material(ORANGE)
+## Trucks that face up the valley, and what the crew has put out round them.
+func _add_depot() -> void:
+	var standing := func(x: float, z: float, degrees: float) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, deg_to_rad(degrees)), Vector3(x, 0.0 if absf(x) < _edge else -KERB, z))
+	var cones: Array[Transform3D] = []
 	for z in range(-40, 41, 8):
-		_add_part(self, cone, Vector3(_edge + 1.8, 0.37, z))
-
-
-## An army truck, 8 m long, facing up the valley: a cab, wheels, and a fuel tank or a covered bed.
-func _add_truck(at: Vector2, fuel: bool) -> void:
-	var truck := Node3D.new()
-	truck.position = Vector3(at.x, 0.0, at.y)
-	add_child(truck)
-	var paint := _material(GREEN)
-	_add_part(truck, _box(Vector3(2.4, 0.35, 8.0), paint), Vector3(0.0, 0.95, 0.0))
-	_add_part(truck, _box(Vector3(2.4, 1.9, 2.0), paint), Vector3(0.0, 2.05, -2.9))
-	_add_part(truck, _box(Vector3(2.1, 0.7, 0.1), _material(TYRE)), Vector3(0.0, 2.45, -3.92))
-	if fuel:
-		var tank := CylinderMesh.new()
-		tank.top_radius = 1.1
-		tank.bottom_radius = 1.1
-		tank.height = 5.4
-		tank.material = paint
-		_add_part(truck, tank, Vector3(0.0, 2.2, 1.1), Vector3(PI * 0.5, 0.0, 0.0))
-	else:
-		_add_part(truck, _box(Vector3(2.4, 2.1, 5.4), _material(GREEN.lightened(0.12))), Vector3(0.0, 2.2, 1.1))
-	var wheel := CylinderMesh.new()
-	wheel.top_radius = 0.55
-	wheel.bottom_radius = 0.55
-	wheel.height = 0.4
-	wheel.radial_segments = 16
-	wheel.material = _material(TYRE)
-	for side: float in [-1.0, 1.0]:
-		for z: float in [-2.8, 1.6, 2.9]:
-			_add_part(truck, wheel, Vector3(side * 1.05, 0.55, z), Vector3(0.0, 0.0, PI * 0.5))
-
-
-func _box(size: Vector3, material: Material) -> BoxMesh:
-	var box := BoxMesh.new()
-	box.size = size
-	box.material = material
-	return box
-
-
-func _add_part(to: Node3D, mesh: Mesh, at: Vector3, turned := Vector3.ZERO) -> void:
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.position = at
-	part.rotation = turned
-	to.add_child(part)
+		cones.append(standing.call(_edge + 1.8, z, 0.0))
+	var things := {"truck_fuel": [standing.call(FUEL_TRUCK.x, FUEL_TRUCK.y, 0.0)], "truck_cargo": [standing.call(AMMUNITION_TRUCK.x, AMMUNITION_TRUCK.y, 0.0)],
+			"cone": cones, "crates": [standing.call(15.5, 19.0, 10.0), standing.call(18.5, 19.5, 80.0), standing.call(15.0, 4.5, 90.0)], "drums": [standing.call(15.0, -22.0, 0.0)],
+			"power_cart": [standing.call(14.5, -4.0, 20.0)], "extinguisher": [standing.call(13.0, -18.0, 90.0), standing.call(13.0, 8.0, 90.0)],
+			"chocks": [standing.call(8.0, -2.0, 0.0)], "work_stand": [standing.call(14.5, 0.5, 90.0)]}
+	for kind: String in things:
+		var places: Array[Transform3D] = []
+		places.assign(things[kind])
+		Clutter.scatter(self, kind, places, 2000.0 if kind.begins_with("truck") else 700.0)
+	for spot: Array in [[3.0, -8.0, 4.0], [-2.0, 3.0, 2.5], [5.0, 14.0, 3.0]]:
+		Clutter.mark(self, "oil_%d" % (1 + int(spot[2]) % 2), Transform3D(Basis(Vector3.UP, spot[0]), Vector3(spot[0], 0.0, spot[1])), Vector2.ONE * spot[2], 250.0)

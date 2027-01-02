@@ -36,6 +36,7 @@ func _ready() -> void:
 	_add_sea()
 	_add_trees()
 	_add_city()
+	_add_roads()
 
 
 ## Reads the heights, and levels the ground around the runways. Only needed directly when there is no tree, as in tests.
@@ -72,6 +73,22 @@ func height_at(x: float, z: float) -> float:
 	var height := here + (right - here) * u + (below - here) * v if u + v < 1.0 \
 			else across + (below - across) * (1.0 - u) + (right - across) * (1.0 - v)
 	return maxf(height, 0.0)
+
+
+## The most that the drawn ground can be high at a point: Terrain3D splits some squares along the other diagonal than height_at().
+func highest_drawn_at(x: float, z: float) -> float:
+	return _highest_drawn(x, z, SPACING, Vector2(-HALF_SIZE, -HALF_SIZE))
+
+
+func _highest_drawn(x: float, z: float, spacing: float, corner: Vector2) -> float:
+	var u := fposmod(x - corner.x, spacing)
+	var v := fposmod(z - corner.y, spacing)
+	var first := height_at(x - u, z - v)
+	var last := height_at(x - u + spacing, z - v + spacing)
+	var side := height_at(x - u + spacing, z - v) if u > v else height_at(x - u, z - v + spacing)
+	u /= spacing
+	v /= spacing
+	return maxf(height_at(x, z), first + (side - first) * maxf(u, v) + (last - side) * minf(u, v))
 
 
 ## Height of the pavement at a point seen from above, or -INF off it.
@@ -222,3 +239,9 @@ func _add_city() -> void:
 	city.name = "City"
 	add_child(city)
 	city.raise(self, _land.buildings)
+
+
+## shortcut: only road 510, which Hold the Line is fought on. tools/maps/stavanger.py can fetch the lines of the others if they should show up close too.
+func _add_roads() -> void:
+	for piece in Road.meshes(Road.along(CoastRoad.ROUTE, 60), highest_drawn_at, func(_x: float, _z: float) -> bool: return false):
+		add_child(piece)

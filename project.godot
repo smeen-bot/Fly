@@ -926,8 +926,8 @@ common/physics_interpolation=true
 [rendering]
 
 rendering_device/driver.windows="d3d12"
-lights_and_shadows/directional_shadow/size=8192
 lights_and_shadows/contact_shadow/enabled=true
+lights_and_shadows/directional_shadow/size=8192
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 anti_aliasing/quality/msaa_3d=2
 

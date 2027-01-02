@@ -201,6 +201,7 @@ with Ace Combat-like missions later. Colours follow the Fjord Defenders art bibl
 - Models: the MiG-29, Tu-95MS, weapons, pod, racks and ground targets (`assets/models`) are built by `tools/models/build.gd`, from sizes measured on
   drawings and photos on Wikimedia Commons. The BTR-82A, BMP-2MD, anti-air, Leopard, CV90 and NASAMS models were instead shaped from published
   sizes and general knowledge of their looks. The MiG-29's paint is `mig29.svg` and the Tu-95MS's is `tu95.svg`.
+  The weapons wear the F-16AM's repeating worn paint. Their stencils (`stencils.png`, by `tools/models/paint_stencils.py`) are in words of our own.
   - The Tu-95MS's eight propellers turn in pairs against each other (`src/aircraft/propellers.gd`), at 3.5 turns a second
     instead of the real 12.5, which would seem to turn backwards at 60 frames a second. Shot down, they run to a stop.
 - F-16AM model (`assets/models/f16am_665`): the Norwegian jet 665 in its 5000 flight hours paint, made for this game with Blender scripts in

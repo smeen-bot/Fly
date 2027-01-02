@@ -5,6 +5,8 @@ extends SceneTree
 ## and a photo of an AIM-9M); no one else's model or texture is used. The newer vehicles (from the BMP-2MD
 ## to the NASAMS) were shaped from published sizes and memory of their looks, not from drawings. The nose points to -z. The MiG-29's paint
 ## is assets/models/mig29.svg, whose layout is in _mig_uv(), and the Tu-95MS's tu95.svg, laid out in _bear_uv().
+## The weapons wear the F-16AM's repeating paint. After a change to STENCILS run paint_stencils.py beside this file and import first.
+## "-- weapons" builds only them, with the pods, racks and tanks.
 
 const OUT := "res://assets/models/"
 ## The MiG-29's tables are in drawing units; this makes the wingspan 11.36 m.
@@ -22,6 +24,16 @@ const GREENISH := Color("#555c54")
 const DOOR := Color("#59655c")
 const DARK_STEEL := Color("#343a3f")
 
+## What is written on the weapons, each on a row of its own in stencils.png. In words of our own where the real text is not known.
+const STENCILS: PackedStringArray = [
+	"GUIDED MISSILE, INTERCEPT-AERIAL, AIM-9M", "GUIDED MISSILE, INTERCEPT-AERIAL, AIM-120B", "GUIDED MISSILE, AIR TO SURFACE, AGM-65",
+	"ROCKET MOTOR   WARNING   EXPLOSIVE", "WARHEAD, HIGH EXPLOSIVE", "BOMB, GENERAL PURPOSE, 500 LB, MK 82", "BOMB, GENERAL PURPOSE, 2000 LB, MK 84",
+	"GUIDANCE KIT   NO PUSH   NO STEP", "DISPENSER AND BOMB, AIRCRAFT, CBU-87/B", "BOMB, CLUSTER, BL755", "BOMB, FIRE, BLU-27/B", "GBU-39/B",
+	"PENGUIN   AGM-119", "ROCKET LAUNCHER, 19 TUBES, 2.75 IN", "FUEL TANK, EXTERNAL, 300 GAL", "P-73   04-28", "P-77   11-17", "LASER   DO NOT LOOK INTO WINDOW"]
+## Rows on that sheet, which is square, and how wide a letter is for the height of a row. paint_stencils.py reads both.
+const ROWS := 32
+const LETTER := 0.5
+
 ## One entry for each surface: corner positions, normals, colours and UVs of its triangles.
 var _surfaces := {}
 ## Finds a point's place on the paint of the aircraft being built.
@@ -29,6 +41,10 @@ var _uv := _mig_uv
 
 
 func _init() -> void:
+	if "weapons" in OS.get_cmdline_user_args():
+		_weapons()
+		quit()
+		return
 	if "stores" in OS.get_cmdline_user_args():
 		_stores()
 		quit()
@@ -41,16 +57,7 @@ func _init() -> void:
 	_tu95()
 	_tu95_propeller()
 	_tu95_tail_guns()
-	_aim9m()
-	_r73()
-	_aim120()
-	_r77()
-	_agm65d()
-	_gbu62()
-	_targeting_pod()
-	_pylon()
-	_triple_rack()
-	_stores()
+	_weapons()
 	_tank()
 	_ifv("ifv", Color("#666a50"))
 	_ifv("bmp2md", Color("#4b5740"))
@@ -68,6 +75,20 @@ func _init() -> void:
 	_fuel_tank()
 	_ammunition()
 	quit()
+
+
+## Everything the aircraft carry.
+func _weapons() -> void:
+	_aim9m()
+	_r73()
+	_aim120()
+	_r77()
+	_agm65d()
+	_gbu62()
+	_targeting_pod()
+	_pylon()
+	_triple_rack()
+	_stores()
 
 
 # --- MiG-29 ---
@@ -383,12 +404,16 @@ func _aim9m() -> void:
 	_add("detail", _turn(at, [[2.84, 0.0635], [2.87, 0.058], [2.87, 0.04], [2.8, 0.03], [2.8, 0.0]], 16), DARK)
 	for i in 4:
 		# Double-delta canards, then wings with the spinning rolleron at each trailing tip.
-		_add("detail", _fin(i, at, [[0.05, 0.24, 0.52, 0.016], [0.14, 0.4, 0.55, 0.012], [0.28, 0.575, 0.605, 0.004]]), olive)
-		_add("detail", _fin(i, at, [[0.05, 2.23, 2.83, 0.014], [0.315, 2.52, 2.87, 0.008]]), grey)
-		_add("detail", _fin(i, at, [[0.262, 2.8, 2.89, 0.026], [0.318, 2.8, 2.89, 0.026]]), Color("#8e979d"))
+		_chipped_fin(i, at, [[0.05, 0.24, 0.52, 0.016], [0.14, 0.4, 0.55, 0.012], [0.28, 0.575, 0.605, 0.004]], olive)
+		_chipped_fin(i, at, [[0.05, 2.23, 2.83, 0.014], [0.315, 2.52, 2.87, 0.008]], grey)
+		_chipped_fin(i, at, [[0.262, 2.8, 2.89, 0.026], [0.318, 2.8, 2.89, 0.026]], Color("#8e979d"))
 	for hanger: float in [0.86, 1.3, 2.08]:
 		_add("detail", _loft([_ring(NOSE + hanger, 0.0, 0.02, 0.072, 0.0, 6.0, 8), _ring(NOSE + hanger + 0.07, 0.0, 0.02, 0.072, 0.0, 6.0, 8)]), DARK)
-	_save("aim9m", {"detail": _vertex_paint(0.0, 0.5)})
+	_screws(at, [0.34, 0.69, 0.75, 1.17, 2.78], 0.0635)
+	_stencil(0, at, 1.32, 0.0635, 0.03)
+	_stencil(3, at, 2.24, 0.0635, 0.022)
+	_stencil(4, at, 1.01, 0.0635, 0.016)
+	_save("aim9m", {"detail": _worn(0.5)})
 
 
 func _r73() -> void:
@@ -405,11 +430,13 @@ func _r73() -> void:
 	# The narrower thrust-vectoring section, open at the back.
 	_add("detail", _turn(at, [[2.76, 0.0825], [2.78, 0.07], [2.93, 0.066], [2.93, 0.05], [2.84, 0.035], [2.84, 0.0]], 16), Color("#33383d"))
 	for i in 4:
-		_add("detail", _fin(i, at, [[0.05, 0.13, 0.33, 0.014], [0.125, 0.23, 0.32, 0.006]]), white)
-		_add("detail", _fin(i, at, [[0.06, 0.36, 0.52, 0.016], [0.195, 0.5, 0.6, 0.006]]), white)
-		_add("detail", _fin(i, at, [[0.07, 2.02, 2.7, 0.016], [0.255, 2.17, 2.7, 0.01]]), white)
-		_add("detail", _fin(i, at, [[0.09, 2.71, 2.82, 0.014], [0.255, 2.71, 2.79, 0.008]]), Color("#a3a9b0"))
-	_save("r73", {"detail": _vertex_paint(0.0, 0.5)})
+		_chipped_fin(i, at, [[0.05, 0.13, 0.33, 0.014], [0.125, 0.23, 0.32, 0.006]], white)
+		_chipped_fin(i, at, [[0.06, 0.36, 0.52, 0.016], [0.195, 0.5, 0.6, 0.006]], white)
+		_chipped_fin(i, at, [[0.07, 2.02, 2.7, 0.016], [0.255, 2.17, 2.7, 0.01]], white)
+		_chipped_fin(i, at, [[0.09, 2.71, 2.82, 0.014], [0.255, 2.71, 2.79, 0.008]], Color("#a3a9b0"))
+	_screws(at, [0.6, 0.66, 1.11, 1.36, 2.74], 0.0825)
+	_stencil(15, at, 1.385, 0.0825, 0.036)
+	_save("r73", {"detail": _worn(0.5)})
 
 
 func _aim120() -> void:
@@ -425,9 +452,12 @@ func _aim120() -> void:
 	_add("detail", _turn(at, [[3.6, R], [3.66, 0.08], [3.66, 0.055], [3.56, 0.04], [3.56, 0.0]], 18), DARK)
 	for i in 4:
 		# Triangular wings in the middle, and the tail fins that steer it.
-		_add("detail", _fin(i, at, [[0.075, 1.72, 2.2, 0.014], [0.265, 2.13, 2.2, 0.006]]), grey)
-		_add("detail", _fin(i, at, [[0.075, 3.12, 3.5, 0.014], [0.315, 3.36, 3.5, 0.006]]), grey)
-	_save("aim120", {"detail": _vertex_paint(0.0, 0.5)})
+		_chipped_fin(i, at, [[0.075, 1.72, 2.2, 0.014], [0.265, 2.13, 2.2, 0.006]], grey)
+		_chipped_fin(i, at, [[0.075, 3.12, 3.5, 0.014], [0.315, 3.36, 3.5, 0.006]], grey)
+	_screws(at, [0.64, 1.17, 1.28, 2.93, 3.56], R)
+	_stencil(1, at, 2.22, R, 0.034)
+	_stencil(3, at, 3.0, R, 0.026)
+	_save("aim120", {"detail": _worn(0.5)})
 
 
 func _r77() -> void:
@@ -443,12 +473,14 @@ func _r77() -> void:
 	_add("detail", _turn(at, [[3.55, R], [3.6, 0.09], [3.6, 0.06], [3.48, 0.04], [3.48, 0.0]], 18), DARK)
 	for i in 4:
 		# Long narrow wings, and the lattice fins as two thick plates across the airflow with ribs between.
-		_add("detail", _fin(i, at, [[0.09, 1.75, 2.75, 0.014], [0.17, 1.95, 2.75, 0.008]]), white)
+		_chipped_fin(i, at, [[0.09, 1.75, 2.75, 0.014], [0.17, 1.95, 2.75, 0.008]], white)
 		for z: float in [3.3, 3.36]:
 			_add("detail", _fin(i, at, [[0.09, z, z + 0.012, 0.16], [0.35, z, z + 0.012, 0.16]]), Color("#6b7074"))
 		for x: float in [0.14, 0.21, 0.28, 0.345]:
 			_add("detail", _fin(i, at, [[x, 3.3, 3.372, 0.16], [x + 0.008, 3.3, 3.372, 0.16]]), Color("#a3a9b0"))
-	_save("r77", {"detail": _vertex_paint(0.0, 0.5)})
+	_screws(at, [0.6, 1.14, 1.19, 2.58, 3.5], R)
+	_stencil(16, at, 1.25, R, 0.045)
+	_save("r77", {"detail": _worn(0.5)})
 
 
 # --- Ground attack: weapons, pod and pylons. Lengths and calibres are War Thunder's, the rest is by eye. ---
@@ -467,9 +499,12 @@ func _agm65d() -> void:
 	_add("detail", _turn(at, [[2.42, 0.135], [2.48, 0.125], [2.48, 0.09], [2.36, 0.05], [2.36, 0.0]], 20), DARK)
 	for i in 4:
 		# Long delta wings, and the control fins close behind them.
-		_add("detail", _fin(i, at, [[0.14, 1.15, 2.12, 0.022], [0.36, 1.9, 2.12, 0.01]]), olive.darkened(0.12))
-		_add("detail", _fin(i, at, [[0.13, 2.17, 2.4, 0.022], [0.35, 2.2, 2.4, 0.01]]), olive.darkened(0.2))
-	_save("agm65d", {"detail": _vertex_paint(0.0, 0.7)})
+		_chipped_fin(i, at, [[0.14, 1.15, 2.12, 0.022], [0.36, 1.9, 2.12, 0.01]], olive.darkened(0.12))
+		_chipped_fin(i, at, [[0.13, 2.17, 2.4, 0.022], [0.35, 2.2, 2.4, 0.01]], olive.darkened(0.2))
+	_screws(at, [0.3, 0.99, 1.06, 2.26], R, 16)
+	_stencil(2, at, 1.56, R, 0.03, Color("#b8b49a"))
+	_stencil(3, at, 1.06, R, 0.024, Color("#b8b49a"))
+	_save("agm65d", {"detail": _worn(0.7)})
 
 
 func _gbu62() -> void:
@@ -486,13 +521,15 @@ func _gbu62() -> void:
 	# The wing kit's backbone, on top, with the wings folded back along it.
 	_add("detail", _block(Vector3(-0.075, 0.11, NOSE + 0.6), Vector3(0.075, 0.175, NOSE + 1.75)), grey)
 	for i in 4:
-		_add("detail", _fin(i, at, [[0.07, 1.98, 2.32, 0.014], [0.25, 2.08, 2.32, 0.008]]), grey)
-	_save("gbu62", {"detail": _vertex_paint(0.0, 0.65)})
+		_chipped_fin(i, at, [[0.07, 1.98, 2.32, 0.014], [0.25, 2.08, 2.32, 0.008]], grey)
+	_screws(at, [0.78, 1.33], R)
+	_stencil(5, at, 0.79, R, 0.028, Color("#b8b49a"))
+	_save("gbu62", {"detail": _worn(0.65)})
 	# The wings, once they have swung out.
 	_pair(func() -> Array: return [["detail", _blade([
 			[Vector3(0.05, 0.16, -0.12), Vector3(0.05, 0.16, 0.1), 0.02],
 			[Vector3(0.85, 0.16, 0.12), Vector3(0.85, 0.16, 0.26), 0.01]], Vector3.UP), grey]])
-	_save("gbu62_wings", {"detail": _vertex_paint(0.0, 0.65)})
+	_save("gbu62_wings", {"detail": _worn(0.65)})
 
 
 func _targeting_pod() -> void:
@@ -504,7 +541,9 @@ func _targeting_pod() -> void:
 	for joint: float in [-0.55, 0.2, 0.7]:
 		_add("detail", _turn(Vector3.ZERO, [[joint, 0.195], [joint, 0.197], [joint + 0.012, 0.197], [joint + 0.012, 0.195]], 24), DARK)
 	_add("detail", _block(Vector3(-0.05, 0.15, -0.5), Vector3(0.05, 0.42, 0.6)), grey.darkened(0.15))
-	_save("targeting_pod", {"detail": _vertex_paint(0.1, 0.5)})
+	_screws(Vector3.ZERO, [-0.57, -0.52, 0.18, 0.23, 0.68, 0.73], 0.195, 20)
+	_stencil(17, Vector3.ZERO, -0.45, 0.195, 0.032)
+	_save("targeting_pod", {"detail": _worn(0.5)})
 
 
 ## The pylon added close to the body. Its foot is at the origin and it reaches up to the wing.
@@ -513,7 +552,7 @@ func _pylon() -> void:
 	_add("detail", _blade([[Vector3(0, 0, -0.85), Vector3(0, 0, 0.8), 0.12],
 			[Vector3(0, 0.45, -0.55), Vector3(0, 0.45, 1.0), 0.12]], Vector3.RIGHT), grey)
 	_add("detail", _block(Vector3(-0.05, -0.05, -0.45), Vector3(0.05, 0.02, 0.45)), DARK)
-	_save("pylon", {"detail": _vertex_paint(0.1, 0.5)})
+	_save("pylon", {"detail": _worn(0.5)})
 
 
 ## Three rails, at the sides and below. The origin is at the foot of the pylon it hangs from.
@@ -528,7 +567,7 @@ func _triple_rack() -> void:
 		_add("detail", _block(Vector3(side * 0.3 - 0.03, -0.24, -0.9), Vector3(side * 0.3 + 0.03, -0.1, 0.9)), grey)
 	_add("detail", _block(Vector3(-0.04, -0.56, -0.9), Vector3(0.04, -0.46, 0.9)), grey)
 	_add("detail", _block(Vector3(-0.035, -0.47, -0.5), Vector3(0.035, -0.26, 0.5)), grey.darkened(0.2))
-	_save("triple_rack", {"detail": _vertex_paint(0.1, 0.5)})
+	_save("triple_rack", {"detail": _worn(0.5)})
 
 
 # --- The other bombs, rockets, racks and tanks. Lengths and calibres are published ones, the rest is by eye. The origin is in the middle. ---
@@ -576,27 +615,30 @@ func _bomb_body(at: Vector3, length: float, r: float) -> void:
 func _slick(file: String, length: float, r: float, braked := false) -> void:
 	var at := Vector3(0, 0, length * -0.5)
 	_bomb_body(at, length, r)
+	_stencil(5 if r < 0.2 else 6, at, length * 0.35, r, r * 0.16, Color("#b8b49a"))
 	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.97, r * (0.6 if braked else 0.35)], [length, 0.0]], 20), OLIVE.darkened(0.1))
 	for i in 4:
-		_add("detail", _fin(i, at, [[r * 0.4, length * 0.8, length * 0.98, 0.014], [r * 1.35, length * 0.87, length * 0.98, 0.008]]), OLIVE.darkened(0.15))
+		_chipped_fin(i, at, [[r * 0.4, length * 0.8, length * 0.98, 0.014], [r * 1.35, length * 0.87, length * 0.98, 0.008]], OLIVE.darkened(0.15))
 		if braked: # the folded petals
 			_add("detail", _fin(i, at, [[r * 0.6, length * 0.7, length * 0.96, r * 0.5], [r * 0.85, length * 0.74, length * 0.96, r * 0.4]]), KIT.darkened(0.3))
-	_save(file, {"detail": _vertex_paint(0.0, 0.7)})
+	_save(file, {"detail": _worn(0.7)})
 
 
 ## A satellite-guided bomb: strakes on the body and a steering tail. Some have a laser eye in the nose or a folded wing on the back.
 func _jdam(file: String, length: float, r: float, laser := false, winged := false) -> void:
 	var at := Vector3(0, 0, length * -0.5)
 	_bomb_body(at, length, r)
+	_screws(at, [length * 0.36, length * 0.54], r, 16)
+	_stencil(5 if r < 0.2 else 6, at, length * 0.37, r, r * 0.15, Color("#b8b49a"))
 	_add("detail", _turn(at, [[length * 0.72, r * 0.84], [length * 0.98, r * 0.62], [length, 0.0]], 20), KIT)
 	if laser:
 		_add("detail", _turn(at, [[-0.06, 0.0], [-0.04, r * 0.24], [0.0, r * 0.34], [length * 0.06, r * 0.46]], 16), Color("#1d2a2c"))
 	if winged:
 		_add("detail", _block(Vector3(r * -0.55, r * 0.8, length * -0.24), Vector3(r * 0.55, r * 1.28, length * 0.24)), KIT)
 	for i in 4:
-		_add("detail", _fin(i, at, [[r * 0.9, length * 0.28, length * 0.56, 0.012], [r * 1.2, length * 0.33, length * 0.56, 0.006]]), KIT.darkened(0.15))
-		_add("detail", _fin(i, at, [[r * 0.5, length * 0.83, length * 0.98, 0.014], [r * 1.8, length * 0.88, length * 0.98, 0.008]]), KIT)
-	_save(file, {"detail": _vertex_paint(0.0, 0.65)})
+		_chipped_fin(i, at, [[r * 0.9, length * 0.28, length * 0.56, 0.012], [r * 1.2, length * 0.33, length * 0.56, 0.006]], KIT.darkened(0.15))
+		_chipped_fin(i, at, [[r * 0.5, length * 0.83, length * 0.98, 0.014], [r * 1.8, length * 0.88, length * 0.98, 0.008]], KIT)
+	_save(file, {"detail": _worn(0.65)})
 
 
 ## A laser-guided bomb: an eye on a long neck with small fins, and big wings at the back.
@@ -607,9 +649,11 @@ func _paveway(file: String, length: float, r: float, span: float) -> void:
 	_add("detail", _turn(at, [[length * 0.27, r * 0.8], [length * 0.34, r], [length * 0.62, r], [length * 0.78, r * 0.85]], 20), OLIVE)
 	_add("detail", _turn(at, [[length * 0.78, r * 0.85], [length * 0.99, r * 0.72], [length, 0.0]], 20), OLIVE.darkened(0.15))
 	for i in 4:
-		_add("detail", _fin(i, at, [[r * 0.5, length * 0.15, length * 0.24, 0.012], [r * 1.5, length * 0.18, length * 0.24, 0.006]]), KIT.darkened(0.2))
-		_add("detail", _fin(i, at, [[r * 0.6, length * 0.8, length * 0.98, 0.014], [span, length * 0.89, length * 0.98, 0.008]]), OLIVE.darkened(0.2))
-	_save(file, {"detail": _vertex_paint(0.0, 0.7)})
+		_chipped_fin(i, at, [[r * 0.5, length * 0.15, length * 0.24, 0.012], [r * 1.5, length * 0.18, length * 0.24, 0.006]], KIT.darkened(0.2))
+		_chipped_fin(i, at, [[r * 0.6, length * 0.8, length * 0.98, 0.014], [span, length * 0.89, length * 0.98, 0.008]], OLIVE.darkened(0.2))
+	_screws(at, [length * 0.36, length * 0.6], r, 16)
+	_stencil(5 if r < 0.2 else 6, at, length * 0.38, r, r * 0.24, Color("#b8b49a"))
+	_save(file, {"detail": _worn(0.7)})
 
 
 ## A bomb full of bomblets: a blunt cylinder with seams where it splits.
@@ -619,8 +663,10 @@ func _dispenser(file: String, length: float, r: float, colour: Color) -> void:
 	for seam: float in [0.17, 0.46, 0.75]:
 		_add("detail", _turn(at, [[length * seam, r], [length * seam, r + 0.002], [length * seam + 0.02, r + 0.002], [length * seam + 0.02, r]], 24), DARK)
 	for i in 4:
-		_add("detail", _fin(i, at, [[r * 0.5, length * 0.78, length * 0.98, 0.014], [r * 1.5, length * 0.86, length * 0.98, 0.008]]), colour.darkened(0.2))
-	_save(file, {"detail": _vertex_paint(0.0, 0.7)})
+		_chipped_fin(i, at, [[r * 0.5, length * 0.78, length * 0.98, 0.014], [r * 1.5, length * 0.86, length * 0.98, 0.008]], colour.darkened(0.2))
+	_screws(at, [length * 0.2, length * 0.44, length * 0.49, length * 0.73], r, 20)
+	_stencil(8 if file == "cbu87" else 9, at, length * 0.5, r, 0.028, Color("#b8b49a"))
+	_save(file, {"detail": _worn(0.7)})
 
 
 ## The fire bomb: a thin-walled tank without fins.
@@ -628,7 +674,9 @@ func _blu27() -> void:
 	_add("detail", _turn(Vector3(0, 0, -1.88), [[0.0, 0.0], [0.05, 0.05], [0.4, 0.14], [0.95, 0.215], [1.4, 0.235], [2.4, 0.235], [3.1, 0.17], [3.6, 0.07], [3.76, 0.0]], 24), Color("#a2a8ab"))
 	for seam: float in [-0.5, 0.52]:
 		_add("detail", _turn(Vector3(0, 0, seam), [[0.0, 0.235], [0.0, 0.238], [0.03, 0.238], [0.03, 0.235]], 24), Color("#7d3d31"))
-	_save("blu27", {"detail": _vertex_paint(0.2, 0.5)})
+	_screws(Vector3.ZERO, [-0.53, -0.44, 0.49, 0.58], 0.235, 20)
+	_stencil(10, Vector3.ZERO, -0.25, 0.235, 0.05)
+	_save("blu27", {"detail": _worn(0.5)})
 
 
 func _gbu39() -> void:
@@ -637,8 +685,10 @@ func _gbu39() -> void:
 	_add("detail", _turn(at, [[0.0, 0.0], [0.18, 0.045], [0.4, 0.08], [0.55, R], [1.6, R], [1.78, 0.06], [1.8, 0.0]], 16), KIT)
 	_add("detail", _block(Vector3(-0.07, 0.06, -0.45), Vector3(0.07, 0.12, 0.5)), KIT.darkened(0.15))
 	for i in 4:
-		_add("detail", _fin(i, at, [[0.05, 1.55, 1.78, 0.01], [0.17, 1.65, 1.78, 0.006]]), KIT.darkened(0.2))
-	_save("gbu39", {"detail": _vertex_paint(0.0, 0.6)})
+		_chipped_fin(i, at, [[0.05, 1.55, 1.78, 0.01], [0.17, 1.65, 1.78, 0.006]], KIT.darkened(0.2))
+	_screws(at, [0.58, 1.55], R)
+	_stencil(11, at, 0.7, R, 0.04)
+	_save("gbu39", {"detail": _worn(0.6)})
 
 
 ## Norway's own anti-ship missile, which also hits vehicles here.
@@ -648,9 +698,11 @@ func _agm119() -> void:
 	_add("detail", _turn(at, [[0.0, 0.0], [0.03, 0.06], [0.1, 0.09]], 20), Color("#1c1a22"))
 	_add("detail", _turn(at, [[0.1, 0.09], [0.28, 0.125], [0.5, R], [3.05, R], [3.2, 0.11], [3.2, 0.07], [3.1, 0.0]], 20), Color("#9aa1a5"))
 	for i in 4:
-		_add("detail", _fin(i, at, [[0.12, 0.72, 1.0, 0.016], [0.29, 0.88, 1.0, 0.008]]), Color("#7c8388"))
-		_add("detail", _fin(i, at, [[0.12, 2.0, 2.95, 0.022], [0.5, 2.55, 2.95, 0.01]]), Color("#7c8388"))
-	_save("agm119", {"detail": _vertex_paint(0.0, 0.6)})
+		_chipped_fin(i, at, [[0.12, 0.72, 1.0, 0.016], [0.29, 0.88, 1.0, 0.008]], Color("#7c8388"))
+		_chipped_fin(i, at, [[0.12, 2.0, 2.95, 0.022], [0.5, 2.55, 2.95, 0.01]], Color("#7c8388"))
+	_screws(at, [0.54, 1.3, 2.0, 3.0], R, 16)
+	_stencil(12, at, 1.35, R, 0.05)
+	_save("agm119", {"detail": _worn(0.6)})
 
 
 func _rocket(file: String, length: float, colour: Color) -> void:
@@ -658,7 +710,7 @@ func _rocket(file: String, length: float, colour: Color) -> void:
 	_add("detail", _turn(at, [[0.0, 0.0], [0.06, 0.02], [0.2, 0.035], [length, 0.035], [length, 0.0]], 10), colour)
 	for i in 4:
 		_add("detail", _fin(i, at, [[0.03, length - 0.14, length, 0.006], [0.1, length - 0.08, length, 0.004]]), DARK)
-	_save(file, {"detail": _vertex_paint(0.0, 0.6)})
+	_save(file, {"detail": _worn(0.6)})
 
 
 ## A tube for 19 rockets, hanging with its top at the origin, or three of them on a triple rack.
@@ -676,7 +728,9 @@ func _rocket_pod(file: String, length: float, tubes: int) -> void:
 			var round_it := 0.0 if ring == 0 else TAU * (i - 1) / 6.0 if ring == 1 else TAU * (i - 7) / 12.0
 			var off := Vector3(cos(round_it), sin(round_it), 0.0) * ring * 0.078
 			_add("detail", _turn(at + off, [[0.012, 0.0], [0.012, 0.032]], 10), DARK)
-	_save(file, {"detail": _vertex_paint(0.1, 0.5)})
+		_screws(at, [0.12, length * 0.5, length - 0.12], R, 20)
+		_stencil(13, at, 0.2, R, 0.034)
+	_save(file, {"detail": _worn(0.5)})
 
 
 ## A beam under the pylon's foot, at the origin: side by side for two or four bombs, or long for six.
@@ -689,7 +743,7 @@ func _rack(file: String, arm: float) -> void:
 		_add("detail", _block(Vector3(-0.28, -0.12, z - 0.05), Vector3(0.28, -0.05, z + 0.05)), grey.darkened(0.2))
 		if arm == 0.0:
 			_add("detail", _block(Vector3(-0.035, -0.32, z - 0.05), Vector3(0.035, -0.15, z + 0.05)), grey.darkened(0.2))
-	_save(file, {"detail": _vertex_paint(0.1, 0.5)})
+	_save(file, {"detail": _worn(0.5)})
 
 
 ## The boxes of flares on the tail of the middle pylon. The origin is the pylon's foot.
@@ -699,7 +753,7 @@ func _flare_pylon() -> void:
 	for side: float in [-1.0, 1.0]:
 		for z: float in [0.75, 1.15]:
 			_add("detail", _block(Vector3(side * 0.1 - 0.025, 0.0, z - 0.16), Vector3(side * 0.1 + 0.025, 0.14, z + 0.16)), DARK)
-	_save("flare_pylon", {"detail": _vertex_paint(0.1, 0.5)})
+	_save("flare_pylon", {"detail": _worn(0.5)})
 
 
 ## The 300 gallon tank under the belly, with its pylon. The origin is where that meets the belly.
@@ -713,7 +767,9 @@ func _centre_tank() -> void:
 	for side: float in [-1.0, 1.0]: # the little fins that keep it clear when it is dropped
 		_add("detail", _blade([[Vector3(side * 0.15, -0.5, 1.35), Vector3(side * 0.15, -0.5, 1.95), 0.02],
 				[Vector3(side * 0.55, -0.62, 1.7), Vector3(side * 0.55, -0.62, 2.0), 0.012]], Vector3.UP), grey.darkened(0.15))
-	_save("centre_tank", {"detail": _vertex_paint(0.1, 0.5)})
+	_screws(Vector3(0, -0.5, 0), [-0.68, -0.6, 0.62, 0.7], R, 24)
+	_stencil(14, Vector3(0, -0.5, 0), -0.5, R, 0.05)
+	_save("centre_tank", {"detail": _worn(0.5)})
 
 
 ## Wings that have swung out: where the root is, this high, and how far out and how deep.
@@ -721,7 +777,7 @@ func _wings(file: String, root: float, up: float, out: float, chord: float) -> v
 	_pair(func() -> Array: return [["detail", _blade([
 			[Vector3(root, up, -chord), Vector3(root, up, chord * 0.2), 0.03],
 			[Vector3(out, up, chord * 0.6), Vector3(out, up, chord * 1.2), 0.012]], Vector3.UP), KIT]])
-	_save(file, {"detail": _vertex_paint(0.0, 0.65)})
+	_save(file, {"detail": _worn(0.65)})
 
 
 # --- Ground targets, standing on the origin and facing -z ---
@@ -1528,6 +1584,99 @@ func _bear_uv(point: Vector3, facing: Vector3, part: String) -> Vector2:
 	return Vector2((440.0 + point.z) / 960.0, across / 1280.0)
 
 
+## Worn paint in the colours of the corners. The pattern is the F-16AM's and is laid on from all sides, drawn out along the body
+## as if by the wind, which also keeps it from repeating within most weapons.
+func _worn(roughness: float) -> StandardMaterial3D:
+	var material := _sheets(_vertex_paint(1.0, 1.0), OUT + "f16am_665/f16am_665_worn")
+	material.roughness = minf(roughness / 0.78, 1.0) # the pattern's own is about 0.78
+	material.albedo_color = Color(0.86, 0.86, 0.86) # years of dirt, and dark enough not to glare in the sun
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3(1.7, 1.7, 0.6)
+	return material
+
+
+## Colour, relief, and in one picture how much sky a place sees, how rough and how metallic it is.
+func _sheets(material: StandardMaterial3D, path: String) -> StandardMaterial3D:
+	material.albedo_texture = load(path + "_color.png")
+	material.normal_enabled = true
+	material.normal_texture = load(path + "_normal.png")
+	material.ao_enabled = true
+	material.ao_texture = load(path + "_orm.png")
+	material.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	material.roughness_texture = material.ao_texture
+	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	material.metallic = 1.0
+	material.metallic_texture = material.ao_texture
+	material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	return material
+
+
+## Screws flush in the skin of a round body, all the way round it at each of these places behind at.
+func _screws(at: Vector3, places: Array, radius: float, count := 12) -> void:
+	for z: float in places:
+		for i in count:
+			var out := Vector3.RIGHT.rotated(Vector3.BACK, TAU * (i + 0.25) / count)
+			var middle := at + out * (radius + 0.0012) + Vector3(0, 0, z)
+			var faces := PackedVector3Array()
+			for k in 6:
+				for angle: float in [NAN, TAU * k / 6.0, TAU * (k + 1) / 6.0]:
+					faces.append(middle if is_nan(angle) else middle + (Vector3.BACK * cos(angle) + out.cross(Vector3.BACK) * sin(angle)) * 0.004)
+			_add("detail", faces if (faces[1] - faces[0]).cross(faces[2] - faces[0]).dot(out) > 0.0 else _flipped(faces), Color("#4b5056"))
+
+
+## A fin of a weapon, its leading edge knocked to bare metal here and there.
+func _chipped_fin(number: int, at: Vector3, stations: Array, colour: Color) -> void:
+	_add("detail", _fin(number, at, stations), colour)
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([number, stations])
+	for s in stations.size() - 1:
+		var from: Array = stations[s]
+		var to: Array = stations[s + 1]
+		var length := Vector2(to[0] - from[0], to[1] - from[1]).length()
+		var along := luck.randf_range(0.0, 0.05)
+		while along < length:
+			var chip := []
+			var long := luck.randf_range(0.008, 0.05)
+			for part: Array in [[0.0, 0.001], [0.5, luck.randf_range(0.003, 0.008)], [1.0, 0.001]]:
+				var t := minf((along + long * part[0]) / length, 1.0)
+				var front := lerpf(from[1], to[1], t)
+				var chord := lerpf(from[2], to[2], t) - front
+				# As thick as the fin is that far behind its edge, see _blade().
+				var thick := lerpf(from[3], to[3], t) * minf(part[1] / chord / 0.05, 1.0) * 0.5
+				chip.append([lerpf(from[0], to[0], t), front - 0.0008, front + part[1], thick + 0.0014])
+			_add("detail", _fin(number, at, chip), Color("#a9adaf"))
+			along += long + luck.randf_range(0.01, 0.12)
+
+
+## Writes one of the STENCILS along both sides of a round body: its front end this far behind at, and this high.
+func _stencil(text: int, at: Vector3, z: float, radius: float, height: float, colour := DARK) -> void:
+	var into: Dictionary = _surfaces.get_or_add("stencil", {"points": PackedVector3Array(), "normals": PackedVector3Array(),
+			"colours": PackedColorArray(), "uvs": PackedVector2Array()})
+	var length := STENCILS[text].length() * LETTER * height
+	const STEPS := 4
+	for side: float in [1.0, -1.0]:
+		for step in STEPS:
+			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var down := (step + corner.y) / STEPS
+				var angle := (0.5 - down) * height / radius
+				var out := Vector3(side * cos(angle), sin(angle), 0.0)
+				into.points.append(at + out * (radius + 0.0015) + Vector3(0, 0, z + length * (1.0 - corner.x if side > 0.0 else corner.x)))
+				into.normals.append(out)
+				into.colours.append(colour)
+				into.uvs.append(Vector2(corner.x * STENCILS[text].length() * LETTER / ROWS, (text + down) / ROWS))
+
+
+## The letters' paint. They are gone before they could flicker on the skin behind them.
+func _stencil_paint() -> StandardMaterial3D:
+	var material := _vertex_paint(0.0, 0.7)
+	material.albedo_texture = load(OUT + "stencils.png")
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	material.distance_fade_min_distance = 40.0
+	material.distance_fade_max_distance = 25.0
+	return material
+
+
 func _vertex_paint(metallic: float, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
@@ -1541,15 +1690,17 @@ func _vertex_paint(metallic: float, roughness: float) -> StandardMaterial3D:
 func _save(file: String, materials: Dictionary, size := 1.0) -> void:
 	var importer := ImporterMesh.new()
 	var triangles := 0
+	if _surfaces.has("stencil"):
+		materials["stencil"] = _stencil_paint()
 	for surface: String in materials:
 		var data: Dictionary = _surfaces[surface]
 		var tool := SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in data.points.size():
 			tool.set_normal(data.normals[i])
-			if surface == "paint":
+			if surface in ["paint", "stencil"]:
 				tool.set_uv(data.uvs[i])
-			elif surface in ["detail", "blur", "concrete", "metal"]:
+			if surface in ["detail", "stencil", "blur", "concrete", "metal"]:
 				tool.set_color(data.colours[i])
 			tool.add_vertex(data.points[i] * size)
 		tool.index()
